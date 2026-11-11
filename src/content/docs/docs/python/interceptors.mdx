@@ -259,6 +259,194 @@ An interceptor timing each RPC and logging its duration may look like this:
 `on_start` can return any value, which is passed to the optional `on_end` method. Here, we
 return the start time to compute the RPC's duration.
 
+## Validation
+
+[Protovalidate](https://protovalidate.com) lets you declare validation rules in your schema, and an
+interceptor can check every request against them before your handler runs. First, add a rule to the
+`GreetRequest` from [getting started](/docs/python/getting-started/):
+
+```protobuf
+import "buf/validate/validate.proto";
+
+message GreetRequest {
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 50
+  }];
+}
+```
+
+Add Protovalidate as a dependency in `buf.yaml`:
+
+```yaml
+deps:
+  - buf.build/bufbuild/protovalidate
+```
+
+Run `buf dep update`. Generated code imports `buf/validate/validate.proto` with a relative import, so
+generate it alongside your own code with `include_imports`, into a package such as `gen`:
+
+```yaml mark={4-5,7}
+version: v2
+plugins:
+  - remote: buf.build/bufbuild/py
+    out: gen
+    include_imports: true
+  - remote: buf.build/connectrpc/py
+    out: gen
+```
+
+After `buf generate`, import your code from `gen.greet.v1`. Install the
+[`protovalidate`](https://pypi.org/project/protovalidate/) package:
+
+```bash
+uv add protovalidate
+```
+
+The interceptor validates each request message and rejects invalid ones with `invalid_argument`,
+attaching the `buf.validate.Violations` as an [error detail](/docs/python/errors/):
+
+<Tabs syncKey="python-type">
+  <TabItem label="Async">
+
+    ```python
+    from collections.abc import AsyncIterator, Awaitable, Callable
+    from typing import Any
+
+    import protovalidate
+    from connectrpc.code import Code
+    from connectrpc.errors import ConnectError
+    from connectrpc.request import RequestContext
+
+
+    def validate(message: Any) -> None:
+        try:
+            protovalidate.validate(message)
+        except protovalidate.ValidationError as e:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(e), details=[e.to_proto()]) from e
+
+
+    async def validate_each(messages: AsyncIterator[Any]) -> AsyncIterator[Any]:
+        async for message in messages:
+            validate(message)
+            yield message
+
+
+    class ValidateInterceptor:
+        async def intercept_unary(
+            self,
+            call_next: Callable[[Any, RequestContext], Awaitable[Any]],
+            request: Any,
+            ctx: RequestContext,
+        ) -> Any:
+            validate(request)
+            return await call_next(request, ctx)
+
+        async def intercept_client_stream(
+            self,
+            call_next: Callable[[AsyncIterator[Any], RequestContext], Awaitable[Any]],
+            request: AsyncIterator[Any],
+            ctx: RequestContext,
+        ) -> Any:
+            return await call_next(validate_each(request), ctx)
+
+        async def intercept_server_stream(
+            self,
+            call_next: Callable[[Any, RequestContext], AsyncIterator[Any]],
+            request: Any,
+            ctx: RequestContext,
+        ) -> AsyncIterator[Any]:
+            validate(request)
+            async for response in call_next(request, ctx):
+                yield response
+
+        def intercept_bidi_stream(
+            self,
+            call_next: Callable[[AsyncIterator[Any], RequestContext], AsyncIterator[Any]],
+            request: AsyncIterator[Any],
+            ctx: RequestContext,
+        ) -> AsyncIterator[Any]:
+            return call_next(validate_each(request), ctx)
+    ```
+
+  </TabItem>
+  <TabItem label="Sync">
+
+    ```python
+    from collections.abc import Callable, Iterator
+    from typing import Any
+
+    import protovalidate
+    from connectrpc.code import Code
+    from connectrpc.errors import ConnectError
+    from connectrpc.request import RequestContext
+
+
+    def validate(message: Any) -> None:
+        try:
+            protovalidate.validate(message)
+        except protovalidate.ValidationError as e:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(e), details=[e.to_proto()]) from e
+
+
+    def validate_each(messages: Iterator[Any]) -> Iterator[Any]:
+        for message in messages:
+            validate(message)
+            yield message
+
+
+    class ValidateInterceptor:
+        def intercept_unary_sync(
+            self,
+            call_next: Callable[[Any, RequestContext], Any],
+            request: Any,
+            ctx: RequestContext,
+        ) -> Any:
+            validate(request)
+            return call_next(request, ctx)
+
+        def intercept_client_stream_sync(
+            self,
+            call_next: Callable[[Iterator[Any], RequestContext], Any],
+            request: Iterator[Any],
+            ctx: RequestContext,
+        ) -> Any:
+            return call_next(validate_each(request), ctx)
+
+        def intercept_server_stream_sync(
+            self,
+            call_next: Callable[[Any, RequestContext], Iterator[Any]],
+            request: Any,
+            ctx: RequestContext,
+        ) -> Iterator[Any]:
+            validate(request)
+            yield from call_next(request, ctx)
+
+        def intercept_bidi_stream_sync(
+            self,
+            call_next: Callable[[Iterator[Any], RequestContext], Iterator[Any]],
+            request: Iterator[Any],
+            ctx: RequestContext,
+        ) -> Iterator[Any]:
+            return call_next(validate_each(request), ctx)
+    ```
+
+  </TabItem>
+</Tabs>
+
+On streams, each message is validated as the handler reads it, so a handler may have processed
+earlier messages before an invalid one fails the RPC. Pass the interceptor to your application with
+`interceptors=[ValidateInterceptor()]`, and a request with an empty name fails before reaching your
+handler:
+
+```json
+{
+  "code": "invalid_argument",
+  "message": "name: must be at least 1 characters",
+  "details": [{ "type": "buf.validate.Violations", "value": "..." }]
+}
+```
+
 ## Authentication
 
 Don't use interceptors to authenticate requests on the server. Handlers run
