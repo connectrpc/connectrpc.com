@@ -551,10 +551,17 @@ in [§11].
 The `M` message carries leading metadata. [§7.3.1] defines its payload, and
 [§6.2] defines when each peer sends it.
 
-It is a protocol error if a key in a Leading-Metadata message matches a key
-in the upgrade request header.
+A server does not accept every key that a client sends. A reserved key MUST NOT
+appear in a Leading-Metadata message [§7.3.2]. Any other key is accepted only
+if it is on the server's *allow list*. Otherwise, the key is a protocol error
+[§5]. The error message SHOULD name the key and say that it is not on the
+server's allow list. The allow list is empty unless a deployment configures
+it.
 
-A reserved key MUST NOT appear in a Leading-Metadata message [§7.3.2].
+The server adds the client's keys to the headers of the upgrade request
+[§7.1]. A key in the Leading-Metadata message replaces any value the upgrade
+request carried for that key. The allow list does not apply to the headers of
+the upgrade request.
 
 The result is the RPC's *effective headers*: what the business logic and its
 interceptors see, and what authentication and authorization MUST be based on.
@@ -666,31 +673,21 @@ following names.
    `x-http-method-override` and `x-method-override`. Fetch forbids the last
    three only for certain values; this binding forbids them outright, since the
    method they would override has no meaning here.
-2. A name on the **server's infrastructure deny list**. This SHOULD include
-   `forwarded`, any `x-forwarded-*`, and `x-real-ip`, and any other headers
-   that are set by proxies and infrastructure. Clients must not be able to
-   forge these headers. A deployment SHOULD configure the deny list to match
-   the headers that are set by an organization's infrastructure.
-3. A name **this protocol controls**: any name beginning `connect-`, which
+2. A name **this protocol controls**: any name beginning `connect-`, which
    includes `connect-protocol-version` [§4.3] and `connect-timeout-ms` [§11],
    as well as `content-type` and `content-encoding`. The `sec-` prefix in (1)
    already covers the WebSocket handshake's own headers.
 
 A Leading-Metadata message from a client that carries a reserved name is a
-protocol error [§5]. A server MUST NOT ignore the key and continue. Ignoring it
-would leave the two ends disagreeing about the effective headers with nothing
-on the wire to show it: the client believes it set a value the server does not
-have.
+protocol error [§5], whether or not the name is on the allow list [§7.3]. A
+server MUST NOT ignore the key and continue. Ignoring it would leave the two
+ends disagreeing about the effective headers with nothing on the wire to show
+it: the client believes it set a value the server does not have.
 
-**Identity headers set by infrastructure.** A Leading-Metadata key that matches
-a handshake header is a protocol error [§7.3], but that check covers only the
-headers the handshake carries. Infrastructure often sets an identity header
-only for some requests, for example only once a user has authenticated, and a
-client can send that header in its M message when the handshake lacks it. Any
-header that a deployment's infrastructure sets to convey identity MUST
-therefore be on its deny list. Examples are the user headers an authenticating
-proxy adds and the client-certificate headers a TLS-terminating proxy adds. The
-default list covers only the headers that nearly every proxy sets.
+**Identity headers set by infrastructure.** If a header that a deployment's
+infrastructure sets to convey identity is on the allow list, any client can
+set it. Examples are the user headers an authenticating proxy adds and the
+client-certificate headers a TLS-terminating proxy adds.
 
 **Ambient credentials and `Origin`.** The upgrade request can carry ambient
 credentials when a page from a different origin starts the connection, such
@@ -1086,6 +1083,7 @@ referenced in this RFC has been [registered](https://www.iana.org/assignments/we
 [§6.1]: #61-text-and-binary
 [§6.2]: #62-message-ordering
 [§7]: #7-metadata
+[§7.1]: #71-request-http-headers
 [§7.3]: #73-leading-metadata-message
 [§7.3.1]: #731-rules-for-keys-and-values-in-a-leading-metadata-message
 [§7.3.2]: #732-reserved-header-names
