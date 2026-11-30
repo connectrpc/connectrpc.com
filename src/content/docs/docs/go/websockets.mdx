@@ -15,20 +15,29 @@ clients have to use a WebSocket transport.
 
 ## Enabling WebSockets on a server
 
-Pass `connecthttp.WithWebSocket()` to `connecthttp.Mount`:
+Pass `connecthttp.WithWebSocket()` to `connecthttp.Mount`, and list the
+request headers your clients send with
+`connecthttp.WithWebSocketAllowedHeaders`:
 
 ```go
 server := connect.NewServer()
 greetv1connect.RegisterGreetServiceHandler(server, greeter)
 mux := http.NewServeMux()
-connecthttp.Mount(mux, server, connecthttp.WithWebSocket())
+connecthttp.Mount(mux, server,
+	connecthttp.WithWebSocket(),
+	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
+)
 ```
 
 Each procedure then accepts a WebSocket upgrade on its usual path, alongside
 the Connect, gRPC, and gRPC-Web protocols. Clients that don't upgrade are
 unaffected.
 
-To accept WebSockets only for streaming procedures, enable the option per
+The list of allowed headers is empty by default. If you leave it out, every
+WebSocket RPC that sends a request header fails. See
+[Request headers](#request-headers).
+
+To accept WebSockets only for streaming procedures, enable the options per
 procedure with `connecthttp.WithConditionalOptions`:
 
 ```go
@@ -37,7 +46,10 @@ connecthttp.Mount(mux, server, connecthttp.WithConditionalOptions(
 		if spec.StreamType == connect.StreamTypeUnary {
 			return nil
 		}
-		return []connecthttp.Option{connecthttp.WithWebSocket()}
+		return []connecthttp.Option{
+			connecthttp.WithWebSocket(),
+			connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
+		}
 	},
 ))
 ```
@@ -49,13 +61,47 @@ The WebSocket handshake uses HTTP/1.1. WebSockets over HTTP/2
 
 <WebSocketAuth lang="go" />
 
+## Request headers
+
+Since request headers arrive in a message rather than through your proxies,
+the server accepts only the names you list, much like `AllowedHeaders` in a
+[CORS](/docs/cors/) configuration. If a client sends a header that isn't on
+the list, the RPC fails with code `internal`, and the error message names the
+header.
+
+- Names are compared ignoring case, and there are no wildcards.
+- Reserved names, such as `Cookie`, `Host`, and any name starting with
+  `Connect-` or `Sec-`, are never accepted, even if you list them.
+- A listed header replaces the handshake header of the same name.
+- The list doesn't apply to the headers of the handshake itself.
+
+Any client can set a header on the list, so don't list a header that a proxy
+sets to convey identity, such as the user header of an authenticating proxy.
+
 ## Cross-origin handshakes
 
-[CORS](/docs/cors/) doesn't apply to WebSockets. The server accepts a handshake
-only if the host in its `Origin` header matches the host of the request, and
-rejects other handshakes with HTTP status 403. There's no option to allow other
-origins, so serve your web application and your API from the same origin, for
-example behind one reverse proxy.
+[CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the
+user's cookies to the handshake without a preflight. By default, the server
+accepts a handshake only if the host in its `Origin` header matches the host of
+the request, and rejects other handshakes with HTTP status 403. Handshakes
+without an `Origin` header, which don't come from browsers, are always
+accepted.
+
+If your web application is served from a different origin, or a proxy in front
+of the server rewrites `Host`, list the origins to allow with
+`connecthttp.WithWebSocketAllowedOrigins`:
+
+```go
+connecthttp.Mount(mux, server,
+	connecthttp.WithWebSocket(),
+	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
+	connecthttp.WithWebSocketAllowedOrigins("https://app.example.com"),
+)
+```
+
+Each entry is a whole origin, as in CORS, and is compared with the scheme and
+port included. There are no wildcards. Every origin you allow can open streams
+with the user's cookies.
 
 ## Timeouts and limits
 

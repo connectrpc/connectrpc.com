@@ -144,9 +144,15 @@ const res = streamingClient.converse(sentences(), {
 Browsers don't allow setting custom headers on a WebSocket handshake, so the transport sends your request headers in the first message on the WebSocket.
 The browser still attaches the user's cookies to the handshake.
 
-Because these headers bypass the browser and any proxies, the transport blocks headers that only the browser, a proxy, or the protocol should set.
+:::caution
+The server must allow each request header by name, much like `Access-Control-Allow-Headers` in [CORS](/docs/cors/).
+The list is empty by default, so until you add `Authorization` to the server's allow list, the call above fails with code `Internal`, and the error message names the header.
+See the documentation for [Go](/docs/go/websockets/#request-headers), [Python](/docs/python/websockets/#request-headers), and [Rust](/docs/rust/websockets/#request-headers).
+:::
+
+Because these headers bypass the browser and any proxies, the transport blocks headers that only the browser or the protocol should set.
 If a call includes one, it fails with code `Internal` before opening the WebSocket.
-Blocked headers include `Cookie`, `Host`, `Origin`, and `Content-Type`, proxy headers such as `X-Forwarded-For`, and any header starting with `Connect-` or `Sec-`.
+Blocked headers include `Cookie`, `Host`, `Origin`, and `Content-Type`, and any header starting with `Connect-`, `Proxy-`, or `Sec-`.
 Header values must be ASCII.
 To send binary data, use a header whose name ends in `-bin` and encode the value with `encodeBinaryHeader()`, as described in [Headers and trailers](/docs/web/headers-and-trailers/).
 
@@ -183,6 +189,7 @@ Errors that don't come from your service are reported with these codes:
 | The timeout expired | `DeadlineExceeded` |
 | The server rejected a message as too large | `ResourceExhausted` |
 | A request header is reserved or isn't ASCII | `Internal` |
+| A request header isn't on the server's allow list | `Internal` |
 | A response message can't be parsed | `InvalidArgument` |
 | The server's response doesn't otherwise follow the protocol | `Internal` |
 
@@ -190,8 +197,8 @@ Errors that don't come from your service are reported with these codes:
 
 [CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the user's cookies to the handshake without a preflight.
 Instead, servers check the `Origin` header of the handshake, and by default only accept handshakes from the same host as the server.
-If your web application and your API are served from different origins, see the documentation of your server:
-Connect for Python and Connect for Rust can allow other origins, and `connect-go` always rejects cross-origin handshakes, so serve your web application and API from the same origin.
+If your web application and your API are served from different origins, add the origin of your web application to the server's list of allowed origins.
+See the documentation for [Go](/docs/go/websockets/#cross-origin-handshakes), [Python](/docs/python/websockets/#cross-origin-handshakes), and [Rust](/docs/rust/websockets/#cross-origin-handshakes).
 
 ## Inspecting traffic
 

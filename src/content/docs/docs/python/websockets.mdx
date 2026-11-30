@@ -19,7 +19,8 @@ client doesn't support WebSockets.
 ## Enabling WebSockets on a server
 
 By default, an ASGI application serves the Connect, gRPC, and gRPC-Web protocols. To accept WebSockets as
-well, add `ProtocolType.CONNECT_WEBSOCKET` to `protocols`:
+well, add `ProtocolType.CONNECT_WEBSOCKET` to `protocols`, and list the request headers your clients send
+with `websocket_allowed_headers`:
 
 ```python
 from connectrpc.protocol import ProtocolType
@@ -32,11 +33,15 @@ app = GreetServiceASGIApplication(
         ProtocolType.GRPC_WEB,
         ProtocolType.CONNECT_WEBSOCKET,
     ),
+    websocket_allowed_headers=("authorization", "x-acme-tenant"),
 )
 ```
 
 Each procedure then accepts a WebSocket upgrade on its usual path. Clients that don't upgrade are unaffected.
 A handler can check which protocol an RPC uses with `ctx.protocol`.
+
+The list of allowed headers is empty by default. If you leave it out, every WebSocket RPC that sends a
+request header fails. See [Request headers](#request-headers).
 
 The ASGI server has to support WebSockets too:
 
@@ -59,6 +64,22 @@ limit, for the marker at the start of every message.
 
 <WebSocketAuth lang="python" />
 
+## Request headers
+
+Since request headers arrive in a message rather than through your proxies, the application accepts only
+the names you list in `websocket_allowed_headers`, much like the allowed headers of a [CORS](/docs/cors/)
+configuration. If a client sends a header that isn't on the list, the RPC fails with code `internal`, and
+the error message names the header.
+
+- Names are compared ignoring case, and there are no wildcards.
+- Reserved names, such as `cookie`, `host`, and any name starting with `connect-` or `sec-`, are never
+  accepted. Listing one raises a `ValueError` when the application is created.
+- A listed header replaces the handshake header of the same name.
+- The list doesn't apply to the headers of the handshake itself.
+
+Any client can set a header on the list, so don't list a header that a proxy sets to convey identity, such
+as the user header of an authenticating proxy.
+
 ## Cross-origin handshakes
 
 [CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the user's cookies to the handshake
@@ -66,18 +87,19 @@ without a preflight. By default, the application accepts a handshake only if the
 `Origin` header match the `Host` header, and rejects other handshakes with HTTP status 403.
 
 If your web application is served from a different origin, or a proxy in front of the server rewrites
-`Host`, list the hosts to allow with `websocket_allowed_origins`:
+`Host`, list the origins to allow with `websocket_allowed_origins`:
 
 ```python
 app = GreetServiceASGIApplication(
     Greeter(),
     protocols=(ProtocolType.CONNECT, ProtocolType.CONNECT_WEBSOCKET),
-    websocket_allowed_origins=("app.example.com", "*.example.com"),
+    websocket_allowed_headers=("authorization", "x-acme-tenant"),
+    websocket_allowed_origins=("https://app.example.com",),
 )
 ```
 
-Each entry is a host with an optional port, without a scheme. `*.example.com` allows any subdomain, and `*`
-allows any origin. Every origin you allow can open streams with the user's cookies.
+Each entry is a whole origin, as in CORS, and must match the `Origin` header exactly, including the scheme
+and port. `*` allows any origin. Every origin you allow can open streams with the user's cookies.
 
 ## Timeouts
 
