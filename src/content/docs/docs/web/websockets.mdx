@@ -130,7 +130,15 @@ const transport = createConnectWebSocketTransport({
 
 ## Headers and trailers
 
-[Headers and trailers](/docs/web/headers-and-trailers/) work the same as with the other transports.
+The API for [headers and trailers](/docs/web/headers-and-trailers/) is the same as with the other transports, but the headers aren't HTTP headers.
+Browsers don't allow setting custom headers on a WebSocket handshake, so the transport sends your request headers in the first message on the WebSocket, and the server sends its response headers the same way.
+Only your Connect service sees them.
+Load balancers, gateways, and HTTP middleware see only the handshake, which carries the browser's cookies but none of the headers you set.
+
+:::caution
+A gateway that authenticates with a session cookie works as usual, but one that checks a header such as `Authorization` won't find it on the handshake and will reject the connection.
+:::
+
 You set request headers in the call options, and read response headers and trailers with `onHeader` and `onTrailer`:
 
 ```ts
@@ -140,9 +148,6 @@ const res = streamingClient.converse(sentences(), {
   onTrailer: (trailers) => console.log(trailers),
 });
 ```
-
-Browsers don't allow setting custom headers on a WebSocket handshake, so the transport sends your request headers in the first message on the WebSocket.
-The browser still attaches the user's cookies to the handshake.
 
 :::caution
 The server must allow each request header by name, much like `Access-Control-Allow-Headers` in [CORS](/docs/cors/).
@@ -155,11 +160,6 @@ If a call includes one, it fails with code `Internal` before opening the WebSock
 Blocked headers include `Cookie`, `Host`, `Origin`, and `Content-Type`, and any header starting with `Connect-`, `Proxy-`, or `Sec-`.
 Header values must be ASCII.
 To send binary data, use a header whose name ends in `-bin` and encode the value with `encodeBinaryHeader()`, as described in [Headers and trailers](/docs/web/headers-and-trailers/).
-
-:::caution
-The browser's cookies are on the handshake, so a gateway that authenticates with a session cookie works as usual.
-Request headers that you set in the call options, such as `Authorization`, are sent inside the WebSocket instead: your Connect service receives them normally, but a gateway that checks them on the handshake won't find them and will reject the connection.
-:::
 
 ## Cancellation and timeouts
 
