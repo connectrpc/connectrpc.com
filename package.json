@@ -43,15 +43,15 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/markdown-remark": "^7.3.5",
-    "@biomejs/biome": "2.6.4",
+    "@biomejs/biome": "2.6.9",
     "@bufbuild/buf": "1.75.0",
     "@bufbuild/license-header": "^0.0.4",
-    "@dprint/ruff": "0.11.3",
-    "@dprint/shfmt": "0.1.2",
+    "@dprint/ruff": "0.12.3",
+    "@dprint/shfmt": "0.2.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "dprint": "0.64.3",
-    "rumdl": "^0.3.2",
+    "dprint": "0.65.0",
+    "rumdl": "^0.3.8",
     "typescript": "^6.0.3"
   },
   "licenseHeader": {
