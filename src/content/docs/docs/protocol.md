@@ -10,9 +10,12 @@ protocol does _not_ depend on framing details specific to a particular HTTP
 version.
 
 Rules use [ABNF syntax](https://datatracker.ietf.org/doc/html/rfc5234.html),
-but the design goals and summary are approachable for casual readers. There
-are also examples of [unary](#unary-examples) and [streaming](#streaming-examples)
-RPCs.
+but the design goals and summary are approachable for casual readers. The key
+words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD",
+"SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this
+document are to be interpreted as described in [RFC 2119][] and [RFC 8174][]
+when, and only when, they appear in all capitals, as shown here. There are also
+examples of [unary](#unary-examples) and [streaming](#streaming-examples) RPCs.
 
 ## Design Goals
 
@@ -127,7 +130,7 @@ message, while streaming responses contain one or more messages.
 
 The rules in this document use HTTP/2-style notation (for example, ":method
 POST" and ":path /foo/bar" instead of "POST /foo/bar HTTP/1.1"). On the wire,
-Connect implementations must represent these semantics appropriately for the
+Connect implementations MUST represent these semantics appropriately for the
 HTTP version in use.
 
 ## Unary (Request-Response) RPCs
@@ -163,66 +166,66 @@ general-purpose HTTP tools.
 * **Bare-Message** &rarr; *\{binary octet\}
 
 **Unary-Request-Headers** are sent as &mdash; and have the same semantics as
-&mdash; HTTP headers. Servers may respond with an error if the client sends too
+&mdash; HTTP headers. Servers MAY respond with an error if the client sends too
 many headers.
 
-If the server doesn't support the specified **Message-Codec**, it must respond
+If the server doesn't support the specified **Message-Codec**, it MUST respond
 with an HTTP status code of 415 Unsupported Media Type.
 
-The **Unary-Content-Type** may have parameters appended to it, as
+The **Unary-Content-Type** MAY have parameters appended to it, as
 described in [Section 8.3 of RFC 9110][].
 If the **Unary-Content-Type** is `application/json` and the `charset` parameter
-is specified, the `charset` parameter's value must be `utf-8`. A message
+is specified, the `charset` parameter's value MUST be `utf-8`. A message
 received with any other `charset` value combined with `application/json`
-must respond with an HTTP status code of 415 Unsupported Media Type. The
+MUST respond with an HTTP status code of 415 Unsupported Media Type. The
 `charset` parameter is ignored when the **Message-Codec** is not `json`.
-All other **Unary-Content-Type** parameters must be ignored.
+All other **Unary-Content-Type** parameters MUST be ignored.
 
 The **Connect-Protocol-Version** header distinguishes unary Connect RPC traffic
 from other requests that may use the same Content-Type. (In the future, it may
 also be used to support revisions to this protocol.) Clients, especially
-generated clients, should send this header. Servers and proxies may reject
+generated clients, SHOULD send this header. Servers and proxies MAY reject
 traffic without this header with an HTTP status code of 400.
 
-Following standard HTTP semantics, servers must assume "identity" if the client
+Following standard HTTP semantics, servers MUST assume "identity" if the client
 omits **Content-Encoding**.
 
-If the client omits **Accept-Encoding**, servers must assume that the client
-accepts the **Content-Encoding** used for the request if present. Servers must
+If the client omits **Accept-Encoding**, servers MUST assume that the client
+accepts the **Content-Encoding** used for the request if present. Servers MUST
 assume that all clients accept "identity" as their least preferred encoding,
-even when **Accept-Encoding** is omitted. Servers should treat **Accept-Encoding**
+even when **Accept-Encoding** is omitted. Servers SHOULD treat **Accept-Encoding**
 as an ordered list, with the client's most preferred encoding first and least
 preferred encoding last. This is a simplification of standard HTTP semantics
 that excludes quality values. If the client uses an unsupported **Content-Encoding**,
-servers should return an error with code "unimplemented" and a message listing the
+servers SHOULD return an error with code "unimplemented" and a message listing the
 supported encodings.
 
-If **Timeout** is omitted, the server should assume an infinite timeout. The
+If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
-may set a default timeout for all RPCs, and server implementations may clamp
+MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
-When **Timeout** is present, it must be a positive integer or zero.
-No + or - should be used as a leading character and there should not be a
+When **Timeout** is present, it MUST be a positive integer or zero.
+No + or - SHOULD be used as a leading character and there SHOULD NOT be a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
 of `504 Gateway Timeout`.
 
 HTTP doesn't allow header values to be arbitrary binary blobs, so Connect
 differentiates between **ASCII-Metadata** and **Binary-Metadata**. Binary
-headers must use keys ending in "-bin", and implementations should emit
-unpadded base64-encoded values. Implementations must accept both padded and
+headers MUST use keys ending in "-bin", and implementations SHOULD emit
+unpadded base64-encoded values. Implementations MUST accept both padded and
 unpadded values. Because binary and non-ASCII headers are relatively uncommon,
-implementations may represent HTTP headers using an off-the-shelf type rather
+implementations MAY represent HTTP headers using an off-the-shelf type rather
 than reifying these rules in a custom type. Implementations using an
-off-the-shelf type should prominently document these rules. For both ASCII and
+off-the-shelf type SHOULD prominently document these rules. For both ASCII and
 binary metadata, keys beginning with "connect-" are reserved for use by the
 Connect protocol.
 
 **Bare-Message** is the RPC request payload, serialized using the codec
 indicated by **Unary-Content-Type** and possibly compressed using
 **Content-Encoding**. It's sent on the wire as the HTTP request content (often
-called the body). Servers must not attempt to decompress zero-length HTTP request
+called the body). Servers MUST NOT attempt to decompress zero-length HTTP request
 content.
 
 ### Unary-Get-Request
@@ -245,21 +248,21 @@ be viewed in a browser tab. They are designed to be easy to make and easy to
 cache in browsers, proxies, and CDNs.
 
 **Unary-Get-Request-Headers** are sent as &mdash; and have the same semantics as
-&mdash; HTTP headers. Servers may respond with an error if the client sends too
+&mdash; HTTP headers. Servers MAY respond with an error if the client sends too
 many headers.
 
 **Query-Get** is sent as the query part of the URI for the request. It has the
-same semantics as HTTP URI query parameters. Clients should order parameters as
+same semantics as HTTP URI query parameters. Clients SHOULD order parameters as
 shown in the **Query-Get** rule above to maximize hit rates on shared caches.
-Servers must accept query parameters in any order and allow unknown query parameters
-alongside the Connect query parameters. Servers may respond with an error if the
+Servers MUST accept query parameters in any order and allow unknown query parameters
+alongside the Connect query parameters. Servers MAY respond with an error if the
 query parameter is too long to fit in a header or results in a path or URL that
 is too long.
 
-Message payloads in Get requests should be encoded in a deterministic fashion.
+Message payloads in Get requests SHOULD be encoded in a deterministic fashion.
 Not all codecs can provide a single "canonical" encoding for any given
 semantically-identical message; however, when a codec is used for an HTTP GET
-request, it should at least use deterministic encoding such that a given domain
+request, it SHOULD at least use deterministic encoding such that a given domain
 object will encode to the same exact message where possible. This is important
 for the use case of cached HTTP GET requests, where multiple distinct message
 encodings could lead to sub-optimal cache behavior.
@@ -270,54 +273,54 @@ specified in **Compression-Query**. If **Base64-Query** is specified, the raw
 binary octets will be encoded with the RFC 4648 §5 "URL-safe" base64 data
 encoding, otherwise a text payload can be encoded as UTF-8 using the
 percent-encoding scheme specified in RFC 1738. Optionally, the base64-encoded
-message may contain padding characters, but these characters must be
+message MAY contain padding characters, but these characters MUST be
 percent-encoded if present.
 
-Note that base64 encoding must be used if the message payload contains binary
+Note that base64 encoding MUST be used if the message payload contains binary
 data. Payloads using percent-encoding without base64 are only permitted to have
-bytes that form valid UTF-8 codepoints. Clients should not send requests with
-percent-encoded binary data, and servers may reject requests with
+bytes that form valid UTF-8 codepoints. Clients SHOULD NOT send requests with
+percent-encoded binary data, and servers MAY reject requests with
 percent-encoded binary data. Therefore, requests with any compression other
 than `identity` and any encoding that uses binary data (such as `proto`)
-should use base64 encoding. Also, note that clients are still required to
+SHOULD use base64 encoding. Also, note that clients are still REQUIRED to
 explicitly specify **Base64-Query** even when base64 encoding is required.
 
-If **Base64-Query** is present, the value of the parameter should be one. Other
+If **Base64-Query** is present, the value of the parameter SHOULD be one. Other
 values for the "base64" parameter will simply be ignored. Generally, a request
 with a payload that is not base64-encoded shouldn't need a "base64" parameter.
 
-If the server doesn't support the specified **Message-Codec**, it must respond
+If the server doesn't support the specified **Message-Codec**, it MUST respond
 with an HTTP status code of 415 Unsupported Media Type.
 
-Servers must assume "identity" if the client omits **Compression-Query**. If
-the client omits **Accept-Encoding**, servers must assume that the client
-accepts the **Compression-Query** value used for the request. Servers must
+Servers MUST assume "identity" if the client omits **Compression-Query**. If
+the client omits **Accept-Encoding**, servers MUST assume that the client
+accepts the **Compression-Query** value used for the request. Servers MUST
 assume that all clients accept "identity" as their least preferred encoding.
-Server implementations may choose to accept the full HTTP quality value syntax
-for **Accept-Encoding**, but client implementations must restrict themselves to
-sending the easy-to-parse subset outlined above. Servers should treat
+Server implementations MAY choose to accept the full HTTP quality value syntax
+for **Accept-Encoding**, but client implementations MUST restrict themselves to
+sending the easy-to-parse subset outlined above. Servers SHOULD treat
 **Accept-Encoding** as an ordered list, with the client's most preferred
 encoding first and least preferred encoding last. If the client uses an
-unsupported **Compression-Query** value, servers should return an error with
+unsupported **Compression-Query** value, servers SHOULD return an error with
 code "unimplemented" and a message listing the supported encodings.
-Servers must not attempt to decompress zero-length **Message-Query**.
+Servers MUST NOT attempt to decompress zero-length **Message-Query**.
 
-If **Timeout** is omitted, the server should assume an infinite timeout. The
+If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
-may set a default timeout for all RPCs, and server implementations may clamp
+MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum. Note that timeouts, if specified, remain
 specified using HTTP headers rather than query parameters.
 
-When **Timeout** is present, it must be a positive integer or zero.
-No + or - should be used as a leading character and there should not be a
+When **Timeout** is present, it MUST be a positive integer or zero.
+No + or - SHOULD be used as a leading character and there SHOULD NOT be a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
 of `504 Gateway Timeout`.
 
 The **Connect-Version-Query** parameter distinguishes Connect Get requests from
 other HTTP GET requests. (In the future, it may also be used to support
-revisions to this protocol.) Clients, especially generated clients, should send
-this header. Servers and proxies may reject traffic without this parameter with
+revisions to this protocol.) Clients, especially generated clients, SHOULD send
+this header. Servers and proxies MAY reject traffic without this parameter with
 an HTTP status code of 400.
 
 ### Unary-Response
@@ -334,33 +337,33 @@ an HTTP status code of 400.
 &mdash; HTTP headers. This includes **Prefixed-Trailing-Metadata**: though it's
 sent on the wire alongside **Leading-Metadata**, support for trailing metadata
 lets Connect implementations use common interfaces for streaming and unary RPC.
-Implementations must transparently prefix trailing metadata keys with
+Implementations MUST transparently prefix trailing metadata keys with
 "trailer-" when writing data to the wire and strip the prefix when reading data
 from the wire. As noted above, **Leading-Metadata** keys beginning with
 "connect-" and **Prefixed-Trailing-Metadata** keys beginning with
 "trailer-connect-" are reserved for use by the Connect protocol.
 
-If **Content-Encoding** is omitted, clients must assume "identity". Servers
-must either respond with an error or use a **Content-Encoding** supported by
+If **Content-Encoding** is omitted, clients MUST assume "identity". Servers
+MUST either respond with an error or use a **Content-Encoding** supported by
 the client.
 
 Successful responses have an **HTTP-Status** of 200. In those cases,
 **Unary-Content-Type** is the same as the request's **Unary-Content-Type**. Any parameters
-appended to the request's **Unary-Content-Type** _may_ be included in the response,
+appended to the request's **Unary-Content-Type** MAY be included in the response,
 but are not required to be included in the response. **Bare-Message** is the
 RPC response payload, serialized using the codec indicated by **Unary-Content-Type**
 and possibly compressed using **Content-Encoding**. It's sent on the wire as the
-HTTP response content (often called the body). Clients must not attempt to decompress
+HTTP response content (often called the body). Clients MUST NOT attempt to decompress
 zero-length HTTP response content.
 
 Errors are sent with a non-200 **HTTP-Status**. In those cases,
-**Unary-Content-Type** _must_ be "application/json". **Bare-Message** is either
+**Unary-Content-Type** MUST be "application/json". **Bare-Message** is either
 omitted or a JSON-serialized [Error](#error-end-stream), possibly compressed
 using **Content-Encoding** and sent on the wire as the HTTP response content.
-Clients must not attempt to decompress zero-length HTTP response content. If
-**Bare-Message** is an Error, **HTTP-Status** should match Error.code as specified
+Clients MUST NOT attempt to decompress zero-length HTTP response content. If
+**Bare-Message** is an Error, **HTTP-Status** SHOULD match Error.code as specified
 in [the table below](#error-codes). When reading data from the wire, client
-implementations must use the [HTTP-to-Connect mapping](#http-to-error-code) to infer a Connect
+implementations MUST use the [HTTP-to-Connect mapping](#http-to-error-code) to infer a Connect
 error code if **Bare-Message** is missing or malformed.
 
 ### Examples {#unary-examples}
@@ -458,30 +461,30 @@ RPC types may be unavailable.
 * **Message** &rarr; *\{binary octet\}
 
 If **Streaming-Content-Type** does not begin with "application/connect+",
-servers should respond with an HTTP status of 415 Unsupported Media Type. This
+servers SHOULD respond with an HTTP status of 415 Unsupported Media Type. This
 prevents HTTP clients unaware of Connect's semantics from interpreting a
 streaming error response, which uses an HTTP Status of 200 OK, as successful.
 
-The **Streaming-Content-Type** may have parameters appended to it, as
+The **Streaming-Content-Type** MAY have parameters appended to it, as
 described in [Section 8.3 of RFC 9110][].
 If the **Streaming-Content-Type** is `application/connect+json` and the `charset` parameter
-is specified, the `charset` parameter's value must be `utf-8`. A message
+is specified, the `charset` parameter's value MUST be `utf-8`. A message
 received with any other `charset` value combined with `application/connect+json`
-must respond with an HTTP status code of 415 Unsupported Media Type. The `charset` parameter
+MUST respond with an HTTP status code of 415 Unsupported Media Type. The `charset` parameter
 is ignored when the **Message-Codec** is not `json`. All other **Streaming-Content-Type**
-parameters must be ignored.
+parameters MUST be ignored.
 
-Servers must interpret **Streaming-Content-Encoding** and
+Servers MUST interpret **Streaming-Content-Encoding** and
 **Streaming-Accept-Encoding** using the same inference and error-reporting
 rules as **Content-Encoding** and **Accept-Encoding**.
 
-If **Timeout** is omitted, the server should assume an infinite timeout. The
+If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
-may set a default timeout for all RPCs, and server implementations may clamp
+MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
-When **Timeout** is present, it must be a positive integer or zero.
-No + or - should be used as a leading character and there should not be a
+When **Timeout** is present, it MUST be a positive integer or zero.
+No + or - SHOULD be used as a leading character and there SHOULD NOT be a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned.
 
@@ -490,13 +493,13 @@ The first byte is **Envelope-Flags**, a set of 8 bitwise flags.
 
 * If the least significant bit is 1, the **Message** is compressed using the
   algorithm specified in **Streaming-Content-Encoding**. If
-  **Streaming-Content-Encoding** is omitted or "identity", this bit must be 0.
+  **Streaming-Content-Encoding** is omitted or "identity", this bit MUST be 0.
   Compression contexts are not maintained over message boundaries.
 * If the next least significant bit is 1, the **Message** is an
   [EndStreamResponse](#error-end-stream) rather than the response type
-  defined in the service's IDL. Response streams must set this bit on the final
-  **Enveloped-Message** in the stream, and must leave this bit unset on all
-  other messages in the stream. Request streams must always leave this bit
+  defined in the service's IDL. Response streams MUST set this bit on the final
+  **Enveloped-Message** in the stream, and MUST leave this bit unset on all
+  other messages in the stream. Request streams MUST always leave this bit
   unset. (Note that this is not the same as the gRPC-Web protocol, which uses
   the _most_ significant bit to mark trailers.)
 * The six most significant bits are reserved for future protocol extensions.
@@ -507,10 +510,10 @@ The first byte is **Envelope-Flags**, a set of 8 bitwise flags.
 * **Streaming-Response-Headers** &rarr; ":status 200" Streaming-Content-Type \[Streaming-Content-Encoding\] \[Streaming-Accept-Encoding\] \*Leading-Metadata
 
 Streaming responses always have an HTTP status of 200 OK. As noted above,
-server implementations must send an [EndStreamResponse](#error-end-stream)
-as the final message in the stream, and must not send an EndStreamResponse
+server implementations MUST send an [EndStreamResponse](#error-end-stream)
+as the final message in the stream, and MUST NOT send an EndStreamResponse
 earlier in the stream. Any parameters appended to the request's
-**Streaming-Content-Type** _may_ be included in the response, but are not
+**Streaming-Content-Type** MAY be included in the response, but are not
 required to be included in the response.
 
 ### Examples {#streaming-examples}
@@ -600,7 +603,7 @@ there's no set of error codes which are safe to retry for all applications.
 Typically, services explicitly identify idempotent methods in their IDL.
 
 If clients receive a response with non-200 HTTP status codes and no explicit
-Connect error code, they should infer a Connect code using the following table.
+Connect error code, they SHOULD infer a Connect code using the following table.
 This mapping is a superset of gRPC's: in all cases where gRPC maps an HTTP
 status code to a specific gRPC status code (that is, something other than
 unknown or internal), Connect maps to the semantically-equivalent error code.
@@ -626,7 +629,7 @@ stream using JSON. This keeps errors human-readable and easy to debug.
 
 An `Error` is a code, an optional message, and an optional array of details.
 Code and message (if present) are UTF-8 strings. When message is omitted or the
-empty string, clients may synthesize a user-facing message (and thereby avoid
+empty string, clients MAY synthesize a user-facing message (and thereby avoid
 representing the message as an optional or nullable type, if such types exist
 in the implementation language). `{"code": null}` and `{}` are invalid. The
 simplest form of `Error` contains just a code:
@@ -642,8 +645,8 @@ to errors. Each detail is an object with "type" and "value" properties and any
 number of other properties. The "type" field contains the fully-qualified
 Protobuf message name as a UTF-8 string, and the "value" field contains
 unpadded, base64-encoded binary Protobuf data. For readability on the wire,
-server implementations may also serialize the detail to JSON and include the
-resulting value under the "debug" key. Clients must not depend on data in the
+server implementations MAY also serialize the detail to JSON and include the
+resulting value under the "debug" key. Clients MUST NOT depend on data in the
 "debug" key when deserializing details.
 
 ```json
@@ -665,7 +668,7 @@ whether or not the RPC succeeded and any trailing metadata. Trailing metadata
 is modeled as an object: keys follow **Header-Name**, and values are arrays of
 UTF-8 strings. Each string is either an **ASCII-Value** or a base64-encoded
 binary value. Keys beginning with "connect-" are reserved for use by the
-Connect protocol. Semantically, trailing metadata should be treated as HTTP
+Connect protocol. Semantically, trailing metadata SHOULD be treated as HTTP
 headers: keys are case-insensitive, values for the same key can be joined with
 commas, and so on. (In practice, Connect implementations typically deserialize
 trailing metadata into the same data structure used for HTTP headers.)
@@ -681,9 +684,9 @@ trailing metadata into the same data structure used for HTTP headers.)
 }
 ```
 
-Failed RPCs must provide an `Error` in the "error" property, and successful
-RPCs must omit the property. `{"error": null}`, `{"error": {}}`, and
-`{"error": {"code": null}}` are invalid. The "metadata" property is optional.
+Failed RPCs MUST provide an `Error` in the "error" property, and successful
+RPCs MUST omit the property. `{"error": null}`, `{"error": {}}`, and
+`{"error": {"code": null}}` are invalid. The "metadata" property is OPTIONAL.
 After a successful RPC, `EndStreamResponse` can be as simple as `{}`.
 
 ## Protocol Buffers {#protobuf}
@@ -700,5 +703,7 @@ to use the canonical JSON mapping.
 Protocol Buffers support unary RPCs and all three types of streaming.
 
 [gRPC's HTTP/2 protocol]: https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md
+[RFC 2119]: https://datatracker.ietf.org/doc/html/rfc2119
+[RFC 8174]: https://datatracker.ietf.org/doc/html/rfc8174
 [rfc-http-semantics]: https://www.rfc-editor.org/rfc/rfc9110.html
 [Section 8.3 of RFC 9110]: https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3
