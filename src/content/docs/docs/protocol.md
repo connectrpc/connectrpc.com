@@ -654,8 +654,8 @@ HTTP request, header order is not significant. A request carrying these upgrade
 headers MUST NOT be interpreted as a **Unary-Get-Request**. A request without
 these upgrade headers is handled as Connect over HTTP. A server MAY serve both
 HTTP and WebSocket RPCs on any registered Connect endpoint, or a deployment MAY
-mount WebSocket traffic under a routing prefix (for example, `wss://api.example.com/ws/...`).
-Implementations MAY provide an option to restrict an endpoint to HTTP-only or
+mount WebSocket traffic under a routing prefix (for example,
+`wss://api.example.com/ws/...`). Implementations MAY provide an option to restrict an endpoint to HTTP-only or
 WebSocket-only: an HTTP-only endpoint MUST reject a WebSocket handshake with
 `400 Bad Request`, and a WebSocket-only endpoint MUST reject any non-WebSocket
 request with `426 Upgrade Required` and an `Upgrade: websocket` header
