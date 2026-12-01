@@ -16,6 +16,7 @@ to start.) There are a few RPC-specific nuances, though:
 
 - RPC clients tend to make many requests to relatively few hosts. On your HTTP
   client, you may want to increase `Transport.MaxIdleConnsPerHost`.
+
 - Most RPC servers don't use HTTP redirects, so you may want to configure your
   clients to never follow them:
 
@@ -29,6 +30,7 @@ to start.) There are a few RPC-specific nuances, though:
 
 - Connect always sets the `Accept-Encoding` HTTP header, so the client's
   `Transport.DisableCompression` has no effect on Connect RPCs.
+
 - Timeouts for streaming RPCs apply to the whole message exchange. Servers must
   strike a balance between keeping timeouts reasonable for unary RPCs while
   still leaving enough time for streaming RPCs. Clients can use a compromise

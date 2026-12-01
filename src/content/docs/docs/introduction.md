@@ -33,9 +33,11 @@ Connect's own protocol.
   call a Connect server, and Connect clients can call any gRPC server. We
   validate our gRPC compatibility with an [extended version][connect-conformance]
   of Google's own interoperability tests.
+
 - Connect also offers direct support for the [gRPC-Web
   protocol][grpcweb-protocol] used by [grpc/grpc-web][grpcweb], without relying
   on a translating proxy like Envoy.
+
 - Finally, Connect supports [its own protocol][connect-protocol]: a
   straightforward HTTP-based protocol that works over HTTP/1.1, HTTP/2, and
   HTTP/3. It takes the best parts of gRPC and gRPC-Web, including streaming,

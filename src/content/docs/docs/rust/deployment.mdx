@@ -18,6 +18,7 @@ Connect for Rust can serve your API in two ways:
   [hyper]-based server that handles HTTP/1.1, HTTP/2, TLS (with the
   `server-tls` feature), and graceful shutdown. It's the simplest option when
   your server only serves RPCs.
+
 - A `Router` can be mounted in [axum], enabled by the `axum` feature of
   `connectrpc`. This lets you serve your API alongside other HTTP routes, and
   use the Tower middleware ecosystem for concerns like CORS and authentication:
