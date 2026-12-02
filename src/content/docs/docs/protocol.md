@@ -601,12 +601,10 @@ carries exactly one RPC; a peer MUST NOT begin a second RPC on a connection.
 
 WebSocket streaming is an OPTIONAL server capability (for example, an
 HTTP/2-only server cannot accept HTTP/1.1 WebSocket upgrades). A server that
-does not support WebSocket streaming MUST reject a WebSocket handshake with
-`400 Bad Request`, as an HTTP-only endpoint does. A server that supports
-WebSocket streaming MUST support the `connectrpc.1+json` subprotocol and SHOULD
-support `connectrpc.1+proto` (see [Protocol Buffers](#protobuf)), so a client
-that offers `connectrpc.1+json` can always connect. Such a server MAY continue
-to serve client-streaming and bidirectional-streaming RPCs over HTTP
+does not support WebSocket streaming does not complete the upgrade; it rejects
+the handshake with an HTTP error status, such as `400 Bad Request` or
+`405 Method Not Allowed`. A server that supports WebSocket streaming MAY
+continue to serve client-streaming and bidirectional-streaming RPCs over HTTP
 (**Streaming-Request**) on the same endpoint.
 
 WebSocket streaming reuses Connect's procedure paths, codecs, error codes, and
@@ -638,8 +636,9 @@ HTTP/2 (including h2c) cannot accept a WebSocket handshake, and implementations
 SHOULD report that as a server configuration fault rather than a client error.
 
 Browsers automatically attempt Extended CONNECT when an HTTP/2 peer advertises
-`SETTINGS_ENABLE_CONNECT_PROTOCOL`, so a server MUST NOT advertise that setting
-on an HTTP/2 listener that serves Connect procedures. A server MUST refuse an
+`SETTINGS_ENABLE_CONNECT_PROTOCOL`, so a server that supports WebSocket
+streaming MUST NOT advertise that setting on an HTTP/2 listener that serves
+Connect procedures. A server MUST refuse an
 Extended CONNECT request for a Connect procedure rather than answering it as an
 HTTP RPC. A proxy in front of the server that translates Extended CONNECT into
 HTTP/1.1 upgrades MAY advertise the setting to clients, because the server then
