@@ -38,11 +38,11 @@ With configuration completed, you can now use the `useQuery` hook to make a requ
 
 ```tsx
 import { useQuery } from "@connectrpc/connect-query";
-import { example } from "your-generated-code/example-ExampleService_connectquery";
+import { say } from "./gen/connectrpc/eliza/v1/eliza-ElizaService_connectquery";
 
 export const Example: FC = () => {
-  const { data } = useQuery(example);
-  return <div>{data}</div>;
+  const { data } = useQuery(say, { sentence: "Hello" });
+  return <div>{data?.sentence}</div>;
 };
 ```
 

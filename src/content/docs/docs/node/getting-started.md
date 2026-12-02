@@ -157,7 +157,7 @@ implementation:
 Create a new file `connect.ts` with the following contents:
 
 ```ts
-import type { ConnectRouter } from "@connectrpc/connect";
+import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import { ElizaService, SayRequest } from "./gen/connectrpc/eliza/v1/eliza_pb";
 
 export default (router: ConnectRouter) =>

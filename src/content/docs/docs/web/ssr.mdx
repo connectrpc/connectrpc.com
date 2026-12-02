@@ -87,7 +87,7 @@ export const getServerSideProps = async () => {
   });
   return {
     props: {
-      payloadJson: toJson(payload, PayloadSchema),
+      payloadJson: toJson(PayloadSchema, payload),
     },
   };
 };
@@ -219,7 +219,7 @@ fetch responses. You can configure the behavior with a `hooks.server.ts` file. Y
 header for Connect:
 
 ```ts
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 
 export const handle: Handle = async ({ event, resolve }) =>
   await resolve(event, {

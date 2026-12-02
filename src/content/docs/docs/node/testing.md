@@ -75,9 +75,9 @@ const mockTransport = createRouterTransport(({ service }) => {
           Code.ResourceExhausted
         );
       }
-      return new SayResponse({
+      return {
         sentence: `You said ${sentences.length} sentences.`,
-      });
+      };
     },
   });
 });
@@ -91,7 +91,7 @@ const mockTransport = createRouterTransport(({ service }) => {
   service(ElizaService, {
     say(request) {
       expect(request.sentence).toBe("how do you feel?");
-      return new SayResponse({ sentence: "I feel happy." });
+      return { sentence: "I feel happy." };
     },
   });
 });

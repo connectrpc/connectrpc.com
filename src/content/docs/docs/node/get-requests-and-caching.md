@@ -24,7 +24,7 @@ must mark it as being side-effect free using the
 
 ```protobuf
 service ElizaService {
-  rpc Say(stream SayRequest) returns (SayResponse) {
+  rpc Say(SayRequest) returns (SayResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -39,6 +39,7 @@ the Connect transport:
 ```js
 const transport = createConnectTransport({
   baseUrl: "https://demo.connectrpc.com",
+  httpVersion: "2",
   useHttpGet: true,
 });
 const client = createClient(ElizaService, transport);

@@ -60,7 +60,7 @@ with your Connect RPCs. Use the plugin from [@connectrpc/connect-fastify](https:
 with Fastify:
 
 ```bash
-npm install fastify @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-fastify
+npm install fastify @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-fastify @connectrpc/validate
 ```
 
 ```ts
@@ -108,7 +108,7 @@ using the latest React features. With [@connectrpc/connect-next](https://www.npm
 you can serve your Connect RPCs via Next.js API Routes.
 
 ```bash
-npm install next@"^13.0.0" @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-next
+npm install next @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-next @connectrpc/validate
 ```
 
 To enable the server plugin, create the file `pages/api/[[...connect]].ts` in your project:
@@ -116,7 +116,7 @@ To enable the server plugin, create the file `pages/api/[[...connect]].ts` in yo
 ```ts
 import { nextJsApiRouter } from "@connectrpc/connect-next";
 import { createValidateInterceptor } from "@connectrpc/validate";
-import routes from "./connect";
+import routes from "../../connect";
 
 const { handler, config } = nextJsApiRouter({
   // Validation via Protovalidate is almost always recommended
@@ -154,7 +154,8 @@ popular because of its simplicity. Use the middleware provided by [@connectrpc/c
 to add your Connect RPCs to Express:
 
 ```bash
-npm install express @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-express
+npm install express @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-express @connectrpc/validate
+npm install --save-dev @types/express
 ```
 
 ```ts
@@ -263,7 +264,7 @@ import { cors } from "@connectrpc/connect";
 
 await server.register(fastifyCors, {
   origin: "https://demo.connectrpc.com",
-  methods: cors.allowedMethods,
+  methods: [...cors.allowedMethods],
   allowedHeaders: [...cors.allowedHeaders, "Custom-Request-Header"],
   exposedHeaders: [
     ...cors.exposedHeaders,
