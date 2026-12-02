@@ -57,7 +57,7 @@ a modern replacement for Google's protobuf compiler, and a compiler plugin for E
 - [@bufbuild/buf](https://www.npmjs.com/package/@bufbuild/buf) — compiles Protobuf files and generates code for many different languages
 - [@bufbuild/protoc-gen-es](https://www.npmjs.com/package/@bufbuild/protoc-gen-es) — generates TypeScript or JavaScript code from the Protobuf schema
 
-The code we will generate has three runtime dependencies:
+To use the generated code, you need three runtime dependencies:
 
 - [@connectrpc/connect](https://www.npmjs.com/package/@connectrpc/connect) — provides clients, interceptors, errors, and other primitives for Connect
 - [@connectrpc/connect-web](https://www.npmjs.com/package/@connectrpc/connect-web) — provides the Connect and gRPC-web protocols for web browsers
@@ -95,7 +95,7 @@ Finally, tell Buf to generate code for the ELIZA schema:
 npx buf generate buf.build/connectrpc/eliza
 ```
 
-If you prefer, you can use `protoc` instead of Buf — the plugins behave like
+If you prefer, you can use `protoc` instead of Buf. `protoc-gen-es` behaves like
 any other plugin.
 
 ### Output

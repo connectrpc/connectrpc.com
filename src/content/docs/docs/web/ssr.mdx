@@ -200,7 +200,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 ### Server load
 
 Server load functions always run on the server. The data they return is serialized by Svelte, embedded into the document
-sent to the web browser, and hydrated on page load. Svelte 5 uses [devalue](https://github.com/sveltejs/devalue) to
+sent to the web browser, and hydrated on page load. SvelteKit uses [devalue](https://github.com/sveltejs/devalue) to
 serialize data, which fully supports BigInt, Infinity, NaN, and Uint8Array.
 
 As long as you use the "proto3" syntax (which does not require the [prototype chain to track field presence](https://protobufes.com/guides/messages/#field-presence-and-default-values)) or the Editions equivalent, you can

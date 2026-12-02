@@ -78,8 +78,7 @@ async function main() {
   });
   await server.listen({ host: "localhost", port: 8080 });
 }
-// You can remove the main() wrapper if you set type: module in your package.json,
-// and update your tsconfig.json with target: es2017 and module: es2022.
+// You can remove the main() wrapper if you set type: module in your package.json.
 void main();
 ```
 
@@ -200,7 +199,7 @@ supported.
 All adapters take a set of common options:
 
 **Serialization options:** Protobuf serialization options determine whether unknown fields are retained, and provide depth limits for decoding. `jsonOptions` are the [ProtoJSON serialization options](https://protobufes.com/guides/serialization/#json-serialization-options) from [@bufbuild/protobuf](https://www.npmjs.com/package/@bufbuild/protobuf), and `binaryOptions` are the [binary serialization options](https://protobufes.com/guides/serialization/#binary-serialization-options).
-If your service uses `google.protobuf.Any`, provide a `registry` with the allowed message types to allow for ProtoJSON serialization.
+If your service uses `google.protobuf.Any`, provide a `registry` in `jsonOptions` with the allowed message types to allow for ProtoJSON serialization.
 
 **Message size limits:** by default, servers accept request messages of any size. If you expose your server to untrusted clients, set a limit for incoming messages:
 

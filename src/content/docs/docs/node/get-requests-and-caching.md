@@ -30,8 +30,7 @@ service ElizaService {
 }
 ```
 
-Handlers will automatically support GET requests using this option, but ensure
-you have a recent enough version of Connect Node; v0.9.0 or newer is required.
+Handlers will automatically support GET requests using this option.
 
 It is still necessary to opt-in to HTTP GET on your client, as well. If you are
 using a Node client, you need to specify the `useHttpGet` option when creating

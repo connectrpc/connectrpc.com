@@ -97,8 +97,9 @@ const mockTransport = createRouterTransport(({ service }) => {
 });
 ```
 
-The `createRouterTransport` function also accepts an optional second argument, allowing you
-to pass options like [interceptors](/docs/web/interceptors/).
+The `createRouterTransport` function also accepts an optional second argument with
+`transport` and `router` options. For example, pass client-side
+[interceptors](/docs/node/interceptors/) with `{ transport: { interceptors } }`.
 
 ### Examples
 

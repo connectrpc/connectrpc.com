@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: "Build a Connect service for Node.js — works with Fastify, Express, Hono, and the built-in http server."
+description: "Build a Connect service for Node.js — works with Fastify, Express, Next.js, and the built-in http server."
 ---
 
 Connect-Node is a library for serving Connect, gRPC, and gRPC-Web compatible HTTP APIs using Node.js.
@@ -122,9 +122,10 @@ npx buf generate
 
 You should now see generated TypeScript files:
 
-```diff mark={4-11}
+```diff mark={5-12}
 .
 ├── buf.gen.yaml
+├── buf.lock
 ├── buf.yaml
 ├── gen
 │ ├── buf
@@ -138,7 +139,10 @@ You should now see generated TypeScript files:
 ├── package-lock.json
 ├── package.json
 ├── proto
-│   └── eliza.proto
+│   └── connectrpc
+│       └── eliza
+│           └── v1
+│               └── eliza.proto
 └── tsconfig.json
 ```
 
@@ -204,8 +208,7 @@ async function main() {
   await server.listen({ host: "localhost", port: 8080 });
   console.log("server is listening at", server.addresses());
 }
-// You can remove the main() wrapper if you set type: module in your package.json,
-// and update your tsconfig.json with target: es2017 and module: es2022.
+// You can remove the main() wrapper if you set type: module in your package.json.
 void main();
 ```
 
@@ -246,7 +249,7 @@ curl \
 The response is:
 
 ```json
-{"code":"invalid_argument","message":"sentence: value length must be at least 1 characters [string.min_len]..."}
+{"code":"invalid_argument","message":"sentence: must be at least 1 characters [string.min_len]",...}
 ```
 
 You can also make requests using a Connect client. Create a new file `client.ts`
@@ -279,7 +282,10 @@ npx tsx client.ts
 It prints:
 
 ```text
-SayResponse { sentence: 'You said: I feel happy.' }
+{
+  '$typeName': 'connectrpc.eliza.v1.SayResponse',
+  sentence: 'You said: I feel happy.'
+}
 ```
 
 Congratulations — you've built your first Connect service! 🎉

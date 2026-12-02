@@ -13,9 +13,8 @@ to the documentation that corresponds to your server:
 * [Connect Node](/docs/node/get-requests-and-caching/)
 * [Connect Python](/docs/python/get-requests-and-caching/)
 
-Afterwards, ensure that a new enough version of `@connectrpc/connect-web` is set
-up; HTTP GET support is available in Connect Web v0.9.0 or newer. Then, you can
-specify the `useHttpGet` option when creating the Connect transport:
+Afterwards, you can specify the `useHttpGet` option when creating the Connect
+transport:
 
 ```js
 const transport = createConnectTransport({

@@ -139,9 +139,9 @@ methods, and headers—you also have to expose response headers. See the [CORS d
 
 ### Why does the network explorer in the browser show strange characters in payload?
 
-The Protobuf binary format is efficient, but can't be rendered as text by the browser. If you use a Connect-ES client,
-you can switch to JSON with the [transport option](/docs/web/choosing-a-protocol/) `useBinaryFormat: false` to make
-troubleshooting easier. Unary RPCs use pure JSON payloads with the Connect protocol.
+The Protobuf binary format is efficient, but can't be rendered as text by the browser. Connect-ES clients in the
+browser use JSON by default, unless you set the [transport option](/docs/web/choosing-a-protocol/) `useBinaryFormat: true`
+or use the gRPC-web protocol, which uses the binary format by default. Unary RPCs use pure JSON payloads with the Connect protocol.
 
 ## Serialization & compression
 
@@ -403,8 +403,8 @@ compatible with existing gRPC-web backends. See [Choosing a protocol](/docs/web/
 ### What Protobuf runtime does Connect use for TypeScript?
 
 Connect uses the Protobuf runtime provided by [Protobuf-ES](https://github.com/bufbuild/protobuf-es).
-Additionally, the code generator plugin used by Connect-ES is based on the plugin
-framework also provided by Protobuf-ES. For any questions you may have about this library,
+Connect-ES does not have its own code generator plugin: `protoc-gen-es` from
+Protobuf-ES generates both messages and services. For any questions you may have about this library,
 visit the [Protobuf-ES documentation](https://protobufes.com/).
 
 #### How do I add types to the descriptor registry for JavaScript?
@@ -429,7 +429,7 @@ Connect-ES and Protobuf-ES use [package exports](https://nodejs.org/api/packages
 If you see the following error with Parcel, make sure to [enable package exports](https://parceljs.org/features/dependency-resolution/#package-exports):
 
 ```text
-@parcel/core: Failed to resolve '@bufbuild/protobuf/codegenv1'
+@parcel/core: Failed to resolve '@bufbuild/protobuf/codegenv2'
 ```
 
 ### Metro fails to resolve imports
@@ -438,7 +438,7 @@ Connect-ES and Protobuf-ES use [package exports](https://nodejs.org/docs/latest-
 If you see the following error with Metro or Expo, make sure to [enable package exports](https://metrobundler.dev/docs/package-exports/):
 
 ```text
-Metro error: Unable to resolve module @bufbuild/protobuf/codegenv1
+Metro error: Unable to resolve module @bufbuild/protobuf/codegenv2
 ```
 
 ## Deployment

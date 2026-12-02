@@ -110,7 +110,7 @@ the protobuf binary format, or any other code relying on the otherwise widely
 available [encoding API](https://developer.mozilla.org/en-US/docs/Web/API/Encoding_API):
 
 ```text
-ReferenceError: TextEncoder is not defined
+Error: encoding API missing: install TextEncoder and TextDecoder on globalThis
 ```
 
 If you see this error, consider using [@bufbuild/jest-environment-jsdom](https://www.npmjs.com/package/@bufbuild/jest-environment-jsdom)
