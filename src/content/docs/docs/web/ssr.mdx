@@ -46,9 +46,9 @@ Let's walk through a few examples in various setups:
 
 The function [getServerSideProps](https://nextjs.org/docs/pages/building-your-application/data-fetching/get-server-side-props)
 is invoked at request time and is used to fetch data when a page is requested. The returned data is then passed to your
-component in props. `getServiceSideProps` must return JSON.
+component in props. `getServerSideProps` must return JSON.
 
-In the following example, we use the proto3 message `SayResponse`, which is JSON serializable:
+In the following example, we use the proto3 message `SayRequest`, which is JSON serializable:
 
 ```tsx
 import type { InferGetServerSidePropsType } from "next";

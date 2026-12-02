@@ -216,7 +216,7 @@ support (regardless of RPC protocol)!
 
 Service implementations are type-safe. The `service()` method of the
 `ConnectRouter` accepts a `ServiceImpl<T>`, where `T` is a service type.
-A `ServiceImpl` has a method for each RPC, typed as `MethodImp<M>`, where `M` is
+A `ServiceImpl` has a method for each RPC, typed as `MethodImpl<M>`, where `M` is
 a method info object.
 
 You can use these types to compose your service without registering it right
