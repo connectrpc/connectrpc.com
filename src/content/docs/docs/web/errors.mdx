@@ -23,7 +23,7 @@ all supported protocols.
 
 ## Working with errors
 
-All errors are represented by [`ConnectError`](https://github.com/connectrpc/connect-es/blob/1c1dc4cfd300e120d07a486f488d5693139f9dee/packages/connect/src/connect-error.ts#L27), a subtype of the built-in `Error` class. Using a try-catch block, we can catch any error that occurred during a call:
+All errors are represented by [`ConnectError`](https://github.com/connectrpc/connect-es/blob/f7313b0e2055025547ea28fb287c442a6dd54dc9/packages/connect/src/connect-error.ts#L40), a subtype of the built-in `Error` class. Using a try-catch block, we can catch any error that occurred during a call:
 
 ```ts
 import { ConnectError } from "@connectrpc/connect";
@@ -49,7 +49,7 @@ try {
 ## Error codes
 
 The `code` property holds one of Connect's [error codes](/docs/protocol#error-codes).
-All error codes are available through the TypeScript enumeration [`Code`](https://github.com/connectrpc/connect-es/blob/1c1dc4cfd300e120d07a486f488d5693139f9dee/packages/connect/src/code.ts#L16).
+All error codes are available through the TypeScript enumeration [`Code`](https://github.com/connectrpc/connect-es/blob/f7313b0e2055025547ea28fb287c442a6dd54dc9/packages/connect/src/code.ts#L24).
 Note that a code is an integer value, but can easily be converted to and
 from a string value.
 

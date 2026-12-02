@@ -82,7 +82,7 @@ The gRPC transport requires HTTP/2.
 The function `createGrpcWebTransport()` creates a Transport for the gRPC-web
 protocol. Any gRPC service can be made available to gRPC-web with the
 [Envoy Proxy](https://www.envoyproxy.io/). ASP.NET Core supports gRPC-web with
-a [middleware](https://docs.microsoft.com/en-us/aspnet/core/grpc/browser?view=aspnetcore-6.0).
+a [middleware](https://learn.microsoft.com/en-us/aspnet/core/grpc/browser).
 Connect for Node and `connect-go` support gRPC-web out of the box.
 
 ```ts

@@ -15,7 +15,7 @@ and how to call your new API.
 
 We'll set up a project from scratch and then augment it to serve a new endpoint.
 
-* You'll need [Node.js](https://nodejs.dev/en/download) installed - we recommend the
+* You'll need [Node.js](https://nodejs.org/en/download) installed - we recommend the
   most recent long-term support version (LTS).
 * We'll use the package manager `npm`, but we are also compatible with `yarn` and `pnpm`.
 * We'll also use [cURL](https://curl.se/). It's available from Homebrew and most Linux package
@@ -175,7 +175,7 @@ simple for now.
 ## Start a server
 
 Connect services can be plugged into vanilla Node.js servers, [Next.js](https://nextjs.org), [Express](https://expressjs.com/),
-or [Fastify](https://www.fastify.io/). We are going to use Fastify here.
+or [Fastify](https://fastify.dev/). We are going to use Fastify here.
 Let's install it, along with our plugin for Fastify:
 
 ```bash

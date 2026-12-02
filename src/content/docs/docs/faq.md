@@ -425,7 +425,7 @@ ctx.responseHeader.append("Set-Cookie", "foo=bar; Max=Age=120");
 
 ### Parcel fails to resolve imports
 
-Connect-ES and Protobuf-ES use [package exports](https://nodejs.org/docs/latest-v12.x/api/packages.html#packages_exports).
+Connect-ES and Protobuf-ES use [package exports](https://nodejs.org/api/packages.html#package-entry-points).
 If you see the following error with Parcel, make sure to [enable package exports](https://parceljs.org/features/dependency-resolution/#package-exports):
 
 ```text

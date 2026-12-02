@@ -54,7 +54,7 @@ supported.
 
 ## Fastify
 
-[Fastify](https://www.fastify.io/) is a fast and low overhead web framework
+[Fastify](https://fastify.dev/) is a fast and low overhead web framework
 for Node.js. We highly recommend it if you want to serve anything else along
 with your Connect RPCs. Use the plugin from [@connectrpc/connect-fastify](https://www.npmjs.com/package/@connectrpc/connect-fastify)
 with Fastify:
