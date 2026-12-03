@@ -1212,8 +1212,8 @@ server →  close   1000
 ```
 
 A bidirectional-streaming RPC over `connectrpc.1+proto` with a 30-second
-deadline, custom leading metadata, mixed text and binary frames, and trailing
-metadata:
+deadline, custom leading metadata (`acme-tenant` is on the server's allow
+list), mixed text and binary frames, and trailing metadata:
 
 ```http
 > GET /connectrpc.eliza.v1.ElizaService/Converse?connect-timeout-ms=30000 HTTP/1.1
