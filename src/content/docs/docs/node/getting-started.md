@@ -108,6 +108,8 @@ plugins:
     out: gen
     # Also generate any imported dependencies
     include_imports: true
+    # You will need to adapt these plugin options to your environment:
+    # https://protobufes.com/reference/environments/
     opt: target=ts
 ```
 
