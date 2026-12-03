@@ -239,7 +239,7 @@ MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
 When **Timeout** is present, it MUST be a positive integer or zero.
-No + or - SHOULD be used as a leading character and there SHOULD NOT be a
+It MUST NOT have a leading + or - and it MUST NOT contain a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
 of `504 Gateway Timeout`.
@@ -345,7 +345,7 @@ timeouts to an appropriate maximum. Note that timeouts, if specified, remain
 specified using HTTP headers rather than query parameters.
 
 When **Timeout** is present, it MUST be a positive integer or zero.
-No + or - SHOULD be used as a leading character and there SHOULD NOT be a
+It MUST NOT have a leading + or - and it MUST NOT contain a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
 of `504 Gateway Timeout`.
@@ -517,7 +517,7 @@ MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
 When **Timeout** is present, it MUST be a positive integer or zero.
-No + or - SHOULD be used as a leading character and there SHOULD NOT be a
+It MUST NOT have a leading + or - and it MUST NOT contain a
 decimal point (.). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned.
 
