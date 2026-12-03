@@ -88,7 +88,7 @@ to provide a transport to your component.
 #### Svelte
 
 The suggested method for providing transports to Svelte components makes use of Svelte's
-[Context API](https://learn.svelte.dev/tutorial/context-api).
+[Context API](https://svelte.dev/tutorial/svelte/context-api).
 
 To view a working example of using the Context API to mock transports in Svelte components, check out the
 [Svelte project](https://github.com/connectrpc/examples-es/tree/main/svelte) in the
@@ -110,7 +110,7 @@ the protobuf binary format, or any other code relying on the otherwise widely
 available [encoding API](https://developer.mozilla.org/en-US/docs/Web/API/Encoding_API):
 
 ```text
-ReferenceError: TextEncoder is not defined
+Error: encoding API missing: install TextEncoder and TextDecoder on globalThis
 ```
 
 If you see this error, consider using [@bufbuild/jest-environment-jsdom](https://www.npmjs.com/package/@bufbuild/jest-environment-jsdom)

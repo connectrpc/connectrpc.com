@@ -124,7 +124,7 @@ import { createContextValues } from "@connectrpc/connect";
 import { kLogBody } from "./log-body-context";
 import { elizaClient } from "./eliza-client";
 
-const res = elizaClient.say(
+const res = await elizaClient.say(
   { sentence: "Hey!" },
   { contextValues: createContextValues().set(kLogBody, true) }
 );

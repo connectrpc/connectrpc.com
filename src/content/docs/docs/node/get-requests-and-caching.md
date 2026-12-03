@@ -24,14 +24,13 @@ must mark it as being side-effect free using the
 
 ```protobuf
 service ElizaService {
-  rpc Say(stream SayRequest) returns (SayResponse) {
+  rpc Say(SayRequest) returns (SayResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
 ```
 
-Handlers will automatically support GET requests using this option, but ensure
-you have a recent enough version of Connect Node; v0.9.0 or newer is required.
+Handlers will automatically support GET requests using this option.
 
 It is still necessary to opt-in to HTTP GET on your client, as well. If you are
 using a Node client, you need to specify the `useHttpGet` option when creating
@@ -40,6 +39,7 @@ the Connect transport:
 ```js
 const transport = createConnectTransport({
   baseUrl: "https://demo.connectrpc.com",
+  httpVersion: "2",
   useHttpGet: true,
 });
 const client = createClient(ElizaService, transport);
@@ -95,4 +95,4 @@ if (context.requestMethod == "GET") {
 
 [connect-grpc-bridge-docs]: https://www.envoyproxy.io/docs/envoy/v1.26.0/configuration/http/http_filters/connect_grpc_bridge_filter#config-http-filters-connect-grpc-bridge
 [idempotency-level]: https://github.com/protocolbuffers/protobuf/blob/e5679c01e8f47e8a5e7172444676bda1c2ada875/src/google/protobuf/descriptor.proto#L795
-[cache-control-response-directives]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control#response_directives
+[cache-control-response-directives]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control#response_directives

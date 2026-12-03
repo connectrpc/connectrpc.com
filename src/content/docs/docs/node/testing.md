@@ -75,9 +75,9 @@ const mockTransport = createRouterTransport(({ service }) => {
           Code.ResourceExhausted
         );
       }
-      return new SayResponse({
+      return {
         sentence: `You said ${sentences.length} sentences.`,
-      });
+      };
     },
   });
 });
@@ -91,14 +91,15 @@ const mockTransport = createRouterTransport(({ service }) => {
   service(ElizaService, {
     say(request) {
       expect(request.sentence).toBe("how do you feel?");
-      return new SayResponse({ sentence: "I feel happy." });
+      return { sentence: "I feel happy." };
     },
   });
 });
 ```
 
-The `createRouterTransport` function also accepts an optional second argument, allowing you
-to pass options like [interceptors](/docs/web/interceptors/).
+The `createRouterTransport` function also accepts an optional second argument with
+`transport` and `router` options. For example, pass client-side
+[interceptors](/docs/node/interceptors/) with `{ transport: { interceptors } }`.
 
 ### Examples
 
@@ -116,7 +117,7 @@ running server. With this approach, you can set up test clients to send various 
 your routes are behaving as planned. This approach works well with plain Node.js, Fastify, and Express.
 
 :::note
-We do not recommend using [`fastify.inject()`](https://fastify.dev/docs/v1.14.x/Documentation/Testing/#testing-with-http-injection)
+We do not recommend using [`fastify.inject()`](https://fastify.dev/docs/v5.12.x/Guides/Testing/#testing-with-http-injection)
 for testing Connect routes. `fastify.inject()` is a great tool, but using it means you have to handle details of the
 protocol like `Content-Type` headers and status codes yourself. This is rather straight-forward for Connect unary,
 but much less so for streaming RPCs, or the gRPC or gRPC-Web protocols.
@@ -140,6 +141,6 @@ instantiate your service class directly and invoke methods on the service direct
 
 ### Examples
 
-Our examples-es repo provides examples for all three approaches in [Fastify](https://github.com/connectrpc/examples-es/blob/b5d3f6822330f6b7816fac697b64ed4214aabafe/fastify/test/connect.test.ts), [Express](https://github.com/connectrpc/examples-es/blob/b5d3f6822330f6b7816fac697b64ed4214aabafe/express/connect.test.ts), and [vanilla Node.js](https://github.com/connectrpc/examples-es/blob/b5d3f6822330f6b7816fac697b64ed4214aabafe/vanilla-node/connect.test.ts).
+Our examples-es repo provides examples for all three approaches in [Fastify](https://github.com/connectrpc/examples-es/blob/cf4cc7bd592d6d7ae9300e9d7d16010305a3d153/fastify/test/connect.test.ts), [Express](https://github.com/connectrpc/examples-es/blob/cf4cc7bd592d6d7ae9300e9d7d16010305a3d153/express/connect.test.ts), and [vanilla Node.js](https://github.com/connectrpc/examples-es/blob/cf4cc7bd592d6d7ae9300e9d7d16010305a3d153/vanilla-node/connect.test.ts).
 
-In addition, check out the [Next.js](https://github.com/connectrpc/examples-es/blob/6e80c5677bf650b4c40bb26e8220bcac53adb585/nextjs/__tests__/connect.test.ts) project for an example of testing with an in-memory server and unit testing service methods directly in Next.js
+In addition, check out the [Next.js](https://github.com/connectrpc/examples-es/blob/cf4cc7bd592d6d7ae9300e9d7d16010305a3d153/nextjs/__tests__/connect.test.ts) project for an example of testing with an in-memory server and unit testing service methods directly in Next.js

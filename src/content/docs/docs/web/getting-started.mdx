@@ -22,15 +22,13 @@ from the browser, but only server streaming.
 
 ## Prerequisites
 
-* You'll need [Node.js](https://nodejs.dev/download) - we recommend the
+* You'll need [Node.js](https://nodejs.org/en/download) - we recommend the
   long-term support version (LTS).
 * We'll use the package manager `npm`, but we are also compatible with `yarn` and `pnpm`.
-* We'll use the `buf` CLI to generate code. See [the documentation](https://buf.build/docs/installation)
-  for installation instructions.
 
 ## Prepare
 
-First, we'll configure our front end using [Vite](https://vitejs.dev/). We're
+First, we'll configure our front end using [Vite](https://vite.dev/). We're
 using `vite` to make a fast development server with built-in support for
 everything we'll need later.
 
@@ -82,7 +80,7 @@ const client = createClient(ElizaService, transport);
 ## Building the App
 
 Now that you have your client all configured and working, we can hook it into
-a live application. We will be using [React](https://reactjs.org/) to create
+a live application. We will be using [React](https://react.dev/) to create
 the user interface, but Connect is framework-agnostic and even works with
 vanilla Javascript.
 
@@ -90,7 +88,7 @@ vanilla Javascript.
 npm run dev
 ```
 
-This will start your web server and open the browser to the basic skeleton.
+This will start your web server. Open the URL it prints to see the basic skeleton.
 Any changes to your source code will automatically refresh the browser.
 
 Let's clear the slate of the initialized `App()` component:

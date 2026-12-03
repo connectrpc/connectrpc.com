@@ -54,13 +54,13 @@ supported.
 
 ## Fastify
 
-[Fastify](https://www.fastify.io/) is a fast and low overhead web framework
+[Fastify](https://fastify.dev/) is a fast and low overhead web framework
 for Node.js. We highly recommend it if you want to serve anything else along
 with your Connect RPCs. Use the plugin from [@connectrpc/connect-fastify](https://www.npmjs.com/package/@connectrpc/connect-fastify)
 with Fastify:
 
 ```bash
-npm install fastify @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-fastify
+npm install fastify @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-fastify @connectrpc/validate
 ```
 
 ```ts
@@ -78,8 +78,7 @@ async function main() {
   });
   await server.listen({ host: "localhost", port: 8080 });
 }
-// You can remove the main() wrapper if you set type: module in your package.json,
-// and update your tsconfig.json with target: es2017 and module: es2022.
+// You can remove the main() wrapper if you set type: module in your package.json.
 void main();
 ```
 
@@ -109,7 +108,7 @@ using the latest React features. With [@connectrpc/connect-next](https://www.npm
 you can serve your Connect RPCs via Next.js API Routes.
 
 ```bash
-npm install next@"^13.0.0" @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-next
+npm install next @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-next @connectrpc/validate
 ```
 
 To enable the server plugin, create the file `pages/api/[[...connect]].ts` in your project:
@@ -117,7 +116,7 @@ To enable the server plugin, create the file `pages/api/[[...connect]].ts` in yo
 ```ts
 import { nextJsApiRouter } from "@connectrpc/connect-next";
 import { createValidateInterceptor } from "@connectrpc/validate";
-import routes from "./connect";
+import routes from "../../connect";
 
 const { handler, config } = nextJsApiRouter({
   // Validation via Protovalidate is almost always recommended
@@ -155,7 +154,8 @@ popular because of its simplicity. Use the middleware provided by [@connectrpc/c
 to add your Connect RPCs to Express:
 
 ```bash
-npm install express @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-express
+npm install express @connectrpc/connect @connectrpc/connect-node @connectrpc/connect-express @connectrpc/validate
+npm install --save-dev @types/express
 ```
 
 ```ts
@@ -200,7 +200,7 @@ supported.
 All adapters take a set of common options:
 
 **Serialization options:** Protobuf serialization options determine whether unknown fields are retained, and provide depth limits for decoding. `jsonOptions` are the [ProtoJSON serialization options](https://protobufes.com/guides/serialization/#json-serialization-options) from [@bufbuild/protobuf](https://www.npmjs.com/package/@bufbuild/protobuf), and `binaryOptions` are the [binary serialization options](https://protobufes.com/guides/serialization/#binary-serialization-options).
-If your service uses `google.protobuf.Any`, provide a `registry` with the allowed message types to allow for ProtoJSON serialization.
+If your service uses `google.protobuf.Any`, provide a `registry` in `jsonOptions` with the allowed message types to allow for ProtoJSON serialization.
 
 **Message size limits:** by default, servers accept request messages of any size. If you expose your server to untrusted clients, set a limit for incoming messages:
 
@@ -264,7 +264,7 @@ import { cors } from "@connectrpc/connect";
 
 await server.register(fastifyCors, {
   origin: "https://demo.connectrpc.com",
-  methods: cors.allowedMethods,
+  methods: [...cors.allowedMethods],
   allowedHeaders: [...cors.allowedHeaders, "Custom-Request-Header"],
   exposedHeaders: [
     ...cors.exposedHeaders,

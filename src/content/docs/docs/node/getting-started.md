@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: "Build a Connect service for Node.js — works with Fastify, Express, Hono, and the built-in http server."
+description: "Build a Connect service for Node.js — works with Fastify, Express, Next.js, and the built-in http server."
 ---
 
 Connect-Node is a library for serving Connect, gRPC, and gRPC-Web compatible HTTP APIs using Node.js.
@@ -15,7 +15,7 @@ and how to call your new API.
 
 We'll set up a project from scratch and then augment it to serve a new endpoint.
 
-* You'll need [Node.js](https://nodejs.dev/en/download) installed - we recommend the
+* You'll need [Node.js](https://nodejs.org/en/download) installed - we recommend the
   most recent long-term support version (LTS).
 * We'll use the package manager `npm`, but we are also compatible with `yarn` and `pnpm`.
 * We'll also use [cURL](https://curl.se/). It's available from Homebrew and most Linux package
@@ -124,9 +124,10 @@ npx buf generate
 
 You should now see generated TypeScript files:
 
-```diff mark={4-11}
+```diff mark={5-12}
 .
 ├── buf.gen.yaml
+├── buf.lock
 ├── buf.yaml
 ├── gen
 │ ├── buf
@@ -140,7 +141,10 @@ You should now see generated TypeScript files:
 ├── package-lock.json
 ├── package.json
 ├── proto
-│   └── eliza.proto
+│   └── connectrpc
+│       └── eliza
+│           └── v1
+│               └── eliza.proto
 └── tsconfig.json
 ```
 
@@ -155,7 +159,7 @@ implementation:
 Create a new file `connect.ts` with the following contents:
 
 ```ts
-import type { ConnectRouter } from "@connectrpc/connect";
+import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import { ElizaService, SayRequest } from "./gen/connectrpc/eliza/v1/eliza_pb";
 
 export default (router: ConnectRouter) =>
@@ -177,7 +181,7 @@ simple for now.
 ## Start a server
 
 Connect services can be plugged into vanilla Node.js servers, [Next.js](https://nextjs.org), [Express](https://expressjs.com/),
-or [Fastify](https://www.fastify.io/). We are going to use Fastify here.
+or [Fastify](https://fastify.dev/). We are going to use Fastify here.
 Let's install it, along with our plugin for Fastify:
 
 ```bash
@@ -206,8 +210,7 @@ async function main() {
   await server.listen({ host: "localhost", port: 8080 });
   console.log("server is listening at", server.addresses());
 }
-// You can remove the main() wrapper if you set type: module in your package.json,
-// and update your tsconfig.json with target: es2017 and module: es2022.
+// You can remove the main() wrapper if you set type: module in your package.json.
 void main();
 ```
 
@@ -248,7 +251,7 @@ curl \
 The response is:
 
 ```json
-{"code":"invalid_argument","message":"sentence: value length must be at least 1 characters [string.min_len]..."}
+{"code":"invalid_argument","message":"sentence: must be at least 1 characters [string.min_len]",...}
 ```
 
 You can also make requests using a Connect client. Create a new file `client.ts`
@@ -281,7 +284,10 @@ npx tsx client.ts
 It prints:
 
 ```text
-SayResponse { sentence: 'You said: I feel happy.' }
+{
+  '$typeName': 'connectrpc.eliza.v1.SayResponse',
+  sentence: 'You said: I feel happy.'
+}
 ```
 
 Congratulations — you've built your first Connect service! 🎉
