@@ -601,9 +601,11 @@ carries exactly one RPC; a peer MUST NOT begin a second RPC on a connection.
 
 WebSocket streaming is an OPTIONAL server capability (for example, an
 HTTP/2-only server cannot accept HTTP/1.1 WebSocket upgrades). A server that
-supports WebSocket streaming MAY continue to serve client-streaming and
-bidirectional-streaming RPCs over HTTP (**Streaming-Request**) on the same
-endpoint.
+does not support WebSocket streaming does not complete the upgrade; it rejects
+the handshake with an HTTP error status, such as `400 Bad Request` or
+`405 Method Not Allowed`. A server that supports WebSocket streaming MAY
+continue to serve client-streaming and bidirectional-streaming RPCs over HTTP
+(**Streaming-Request**) on the same endpoint.
 
 WebSocket streaming reuses Connect's procedure paths, codecs, error codes, and
 [EndStreamResponse](#error-end-stream) schema. Because WebSocket frames already
@@ -640,12 +642,14 @@ answering it as an HTTP RPC.
 
 A request carrying both `Upgrade: websocket` and `Connection: Upgrade` is a
 WebSocket handshake; other tokens MAY appear alongside `Upgrade` in the
-`Connection` header, and all header names and token matches MUST be
-case-insensitive. A request carrying these upgrade headers MUST NOT be
-interpreted as a **Unary-Get-Request**. A request without these upgrade headers
-is handled as Connect over HTTP. A server MAY serve both HTTP and WebSocket RPCs
-on any registered Connect endpoint, or a deployment MAY mount WebSocket traffic
-under a routing prefix (for example, `wss://api.example.com/ws/...`).
+`Connection` header. Header names and the `websocket` and `Upgrade` tokens in
+these headers MUST be matched case-insensitively (subprotocol tokens are matched
+case-sensitively; see [WebSocket-Response](#websocket-response)). A request
+carrying these upgrade headers MUST NOT be interpreted as a
+**Unary-Get-Request**. A request without these upgrade headers is handled as
+Connect over HTTP. A server MAY serve both HTTP and WebSocket RPCs on any
+registered Connect endpoint, or a deployment MAY mount WebSocket traffic under a
+routing prefix (for example, `wss://api.example.com/ws/...`).
 Implementations MAY provide an option to restrict an endpoint to HTTP-only or
 WebSocket-only: an HTTP-only endpoint MUST reject a WebSocket handshake with
 `400 Bad Request`, and a WebSocket-only endpoint MUST reject any non-WebSocket
@@ -692,9 +696,10 @@ include a JSON [Error](#error-end-stream) body with
 `Content-Type: application/json`.
 
 For **WebSocket-Protocol-Selected**, a server MUST combine repeated
-`Sec-WebSocket-Protocol` request headers per [Section 4.1 of RFC 6455][], ignore
-unrecognized tokens, match tokens case-sensitively, select the first offered
-token whose codec it supports, and echo exactly that token. If
+`Sec-WebSocket-Protocol` request headers per
+[Section 11.3.4 of RFC 6455][], ignore unrecognized tokens, match tokens
+case-sensitively, select the first offered token whose codec it supports, and
+echo exactly that token. If
 `Sec-WebSocket-Protocol` is omitted or offers no token the server supports, the
 server MUST reject the handshake with `400 Bad Request`.
 
@@ -736,13 +741,17 @@ and without waiting for the client's `M` message. Because `M` and `S` are always
 JSON text frames, the client can always parse the error. This applies to:
 
 * A unary or server-streaming procedure, reported as `unimplemented`.
-* An unknown procedure when routing reaches the Connect handler, reported as
-  `unimplemented` (servers SHOULD report unknown procedures in-band when routing
-  reaches the Connect handler, because browser clients can read `S` but not an
-  HTTP status).
 * An invalid `connect-timeout-ms` query parameter, reported as
   `invalid_argument`.
 * A `connect-timeout-ms` value of `0`, reported as `deadline_exceeded`.
+
+A server MUST report a handshake for a procedure it does not serve in one of
+two ways: refuse the handshake with `404 Not Found`, or complete the upgrade and
+report `unimplemented` in-band as above. When routing reaches the Connect
+handler, the server SHOULD report the unknown procedure in-band, because
+browser clients can read `S` but not an HTTP status. A router in front of the
+Connect handler that does not recognize the path answers `404 Not Found`, and a
+non-browser client infers `unimplemented` from that status.
 
 The [WHATWG WebSockets Standard][] prevents browser scripts from distinguishing
 a rejected handshake from an unreachable host, refused connection, or TLS error;
@@ -853,8 +862,7 @@ while the server MUST send at most one `B` message and MUST send exactly one `B`
 message before an `S` without an error. On a client-streaming RPC, a client that
 receives zero `B` messages before an `S` without an error MUST fail the RPC and
 SHOULD use code `unimplemented`; a client that receives a second `B` message
-MUST fail the RPC (closing with `3102` if `S` has not arrived) and SHOULD use
-code `unimplemented`.
+MUST fail the RPC, close with `3102`, and SHOULD use code `unimplemented`.
 
 #### Protocol Errors
 
@@ -1088,9 +1096,9 @@ reason. Some browsers report only the extension name in `WebSocket.extensions`
 without parameters; a client running in such a browser cannot verify the
 negotiated parameters and SHOULD skip this check, noting that it cannot then
 detect a misconfigured server or proxy using context takeover. If an
-intermediary proxy negotiates `permessage-deflate` with context takeover on the
-client's behalf, a verifying client fails the RPC on open with `internal` and
-closes with `3102`.
+intermediary proxy negotiates its own `permessage-deflate` with the client
+(independently of the server) and uses context takeover, a verifying client
+fails the RPC on open with `internal` and closes with `3102`.
 
 Either receiver (client or server) MAY impose a maximum message size, applied to
 the decompressed size of a whole WebSocket message reassembled across
@@ -1128,7 +1136,7 @@ more than 123 UTF-8 bytes ([Section 5.5 of RFC 6455][]).
 | Server shuts down | `1001` (after `S` with `unavailable`) | &mdash; |
 | Protocol error | `1002` (after `S`) | `3102` |
 | Message in wrong frame type | `1002` (after `S`) | `3102` |
-| Client-streaming cardinality violation | &mdash; | `3102` (if `S` not yet received) |
+| Client-streaming cardinality violation | &mdash; | `3102` |
 | Invalid UTF-8 | `1007` (no `S`) | `1007` (browsers: `1002`, or no Close) |
 | Message exceeded size limit | `1009` (`S` optional) | `1009`, or `3102` from browser script |
 | Compression parameters not acceptable | &mdash; | `3102` |
@@ -1410,6 +1418,7 @@ Protocol Buffers support unary RPCs and all three types of streaming.
 [Section 7.1.1 of RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-7.1.1
 [Section 7.4.1 of RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-7.4.1
 [Section 8.1 of RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-8.1
+[Section 11.3.4 of RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-11.3.4
 [RFC 7692]: https://datatracker.ietf.org/doc/html/rfc7692
 [Section 7.1.1 of RFC 7692]: https://datatracker.ietf.org/doc/html/rfc7692#section-7.1.1
 [RFC 8174]: https://datatracker.ietf.org/doc/html/rfc8174
