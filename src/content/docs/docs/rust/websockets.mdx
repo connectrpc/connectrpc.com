@@ -12,18 +12,18 @@ streaming](/docs/protocol/#websocket-streaming), an optional part of the
 Connect protocol that carries a client-streaming or bidirectional-streaming RPC
 over its own WebSocket connection. Web browsers can't stream a request body
 with the fetch API, so this is how [`connect-web`](/docs/web/websockets/) makes
-client-streaming and bidirectional-streaming calls. It also runs bidirectional
-streams over HTTP/1.1.
+client-streaming and bidirectional-streaming calls.
 
 WebSockets carry only those two RPC types. Unary and server-streaming RPCs
 always run over HTTP.
 
 WebSocket support is opt-in on the server. Clients in a web browser use it
-automatically for client-streaming and bidirectional-streaming RPCs. It's
-behind the `websocket` feature of the `connectrpc` crate:
+automatically for client-streaming and bidirectional-streaming RPCs. Connect
+for Rust only provides the server side: it has no WebSocket client transport.
+Support is behind the `websocket` feature of the `connectrpc` crate:
 
 ```shellsession
-$ cargo add connectrpc --features server,client,websocket
+$ cargo add connectrpc --features server,websocket
 ```
 
 ## Enabling WebSockets on a server
@@ -142,23 +142,3 @@ for client-streaming and bidirectional-streaming RPCs.
   `unavailable` and waits for them to close.
 - Compression isn't supported over WebSockets. The server doesn't negotiate
   the WebSocket compression extension (`permessage-deflate`).
-
-## Clients
-
-With the `client` feature, `WebSocketTransport` is a client transport for
-generated clients. `wss://` needs the `client-tls` feature as well. Point the
-`ClientConfig` at the server's `http://` or `https://` address, and the
-transport switches to `ws://` or `wss://`:
-
-```rust
-use connectrpc::websocket::WebSocketTransport;
-
-let transport = WebSocketTransport::plaintext(); // or ::with_tls(tls_config)
-let config = ClientConfig::new("http://localhost:8080".parse()?);
-let client = GreetServiceClient::new(transport, config);
-```
-
-The transport runs every RPC on its own connection. Use it only for
-client-streaming and bidirectional-streaming RPCs, and an `HttpClient` for
-unary and server-streaming RPCs: the Connect protocol doesn't allow WebSockets
-for those, and the server rejects them with code `unimplemented`.
