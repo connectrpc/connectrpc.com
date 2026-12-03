@@ -1,67 +1,64 @@
 ---
 title: WebSockets
-description: "Use client streaming and bidirectional streaming RPCs from the browser with the Connect WebSocket transport in connect-web."
+description: "Use client streaming and bidirectional streaming RPCs from the browser. The Connect transport in connect-web runs them over a WebSocket."
 ---
 
-The Fetch API can't stream a request body in most browsers, so the Connect and
-gRPC-web transports are limited to unary and server-streaming RPCs. The
-WebSocket transport removes that limitation. It carries RPCs over a
-[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket),
-including client streaming and bidirectional streaming, using the same generated
-code and the same clients.
+The Fetch API can't stream a request body in most browsers, so on its own it
+limits a browser to unary and server-streaming RPCs. The Connect protocol
+removes that limitation with [WebSocket
+streaming](/docs/protocol/#websocket-streaming): client-streaming and
+bidirectional-streaming RPCs run over a
+[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), using
+the same generated code, the same clients, and the same transport.
 
-We recommend using the WebSocket transport only for streaming RPCs that you want
-to run over a WebSocket: RPCs that stream from the client, and long-running
-server-streaming RPCs. For unary RPCs, use a separate client with the [Connect
-transport](/docs/web/choosing-a-protocol/#connect).
+WebSockets carry only those two RPC types. Unary and server-streaming RPCs
+always run over HTTP, where they benefit from HTTP/2 connection reuse,
+[caching](/docs/web/get-requests-and-caching/), and HTTP middleware.
 
-## Creating a transport
+## Using WebSockets
 
-The function `createConnectWebSocketTransport()` from
+There's nothing to configure in the client. The transport that
+`createConnectTransport()` from
 [@connectrpc/connect-web](https://www.npmjs.com/package/@connectrpc/connect-web)
-creates the transport. You create a client with it the same way as with
-`createConnectTransport()`. To run unary RPCs over HTTP, create a second client
-for the same service with the Connect transport, and call each RPC on the client
-that suits it:
+creates picks the route from the type of the RPC:
+
+| RPC type | Runs over |
+|---|---|
+| Unary | HTTP, with the fetch API |
+| Server streaming | HTTP, with the fetch API |
+| Client streaming | WebSocket |
+| Bidirectional streaming | WebSocket |
 
 ```ts
 import { createClient } from "@connectrpc/connect";
-import {
-  createConnectTransport,
-  createConnectWebSocketTransport,
-} from "@connectrpc/connect-web";
+import { createConnectTransport } from "@connectrpc/connect-web";
 import { ElizaService } from "./gen/eliza_pb";
 
-const baseUrl = "https://example.com";
+const transport = createConnectTransport({
+  baseUrl: "https://example.com",
+});
+const client = createClient(ElizaService, transport);
 
-// For unary RPCs and short-lived server-streaming RPCs
-const client = createClient(ElizaService, createConnectTransport({ baseUrl }));
-
-// For RPCs that stream from the client, and long-running
-// server-streaming RPCs
-const streamingClient = createClient(
-  ElizaService,
-  createConnectWebSocketTransport({ baseUrl })
-);
-
+// Unary: runs over HTTP
 const { sentence } = await client.say({ sentence: "Hello" });
 ```
 
-WebSocket support is opt-in on both sides: the client uses this transport, and
-the server has to enable WebSocket support explicitly. Without it, RPCs on the
-WebSocket transport fail with code `Unavailable` because the WebSocket can't be
-opened. See WebSockets for [Go](/docs/go/websockets/),
+The route is fixed by the RPC type, and there's no option to change it. The
+gRPC-web transport doesn't use WebSockets, and remains limited to unary and
+server-streaming RPCs.
+
+WebSocket streaming is an optional part of the Connect protocol, and servers
+have to enable it explicitly. Without it, client-streaming and
+bidirectional-streaming RPCs fail with code `Unavailable` because the WebSocket
+can't be opened. See WebSockets for [Go](/docs/go/websockets/),
 [Python](/docs/python/websockets/), and [Rust](/docs/rust/websockets/) to enable
 it on your server.
 
-An `http` or `https` scheme in the base URL is rewritten to `ws` or `wss`, and a
-`ws` or `wss` URL is used as-is. A relative base URL such as `"/"` resolves
-against the location of the page.
-
-If your deployment routes WebSocket traffic separately, for example to a
-different pool of servers, include that path in the base URL. With a base URL of
-`https://example.com/ws`, the transport connects to
-`wss://example.com/ws/connectrpc.eliza.v1.ElizaService/Converse`.
+The base URL of the transport must use the `http` or `https` scheme, or be
+relative. For a WebSocket, the transport maps the scheme to `ws` or `wss`, and
+connects to the same path as an HTTP request would: with a base URL of
+`https://example.com/api`, it connects to
+`wss://example.com/api/connectrpc.eliza.v1.ElizaService/Converse`.
 
 ## Streaming from the client
 
@@ -75,7 +72,7 @@ async function* sentences() {
   yield { sentence: "I feel happy." };
 }
 
-for await (const res of streamingClient.converse(sentences())) {
+for await (const res of client.converse(sentences())) {
   console.log(res.sentence);
 }
 ```
@@ -98,60 +95,44 @@ sendButton.onclick = () => {
 };
 doneButton.onclick = () => requests.close();
 
-for await (const res of streamingClient.converse(requests)) {
+for await (const res of client.converse(requests)) {
   console.log(res.sentence);
 }
 ```
 
 ## One WebSocket connection per RPC
 
-Every RPC on the WebSocket transport opens its own WebSocket connection and
-closes it when the RPC ends, and this includes unary RPCs. RPCs aren't
-multiplexed over a shared connection.
+Every client-streaming or bidirectional-streaming RPC opens its own WebSocket
+connection and closes it when the RPC ends. RPCs aren't multiplexed over a
+shared connection.
 
-Each WebSocket requires a full connection and upgrade handshake. That overhead
-is negligible for a long-running stream, but it adds latency to every unary or
-short-lived RPC. The Connect transport avoids it: it can reuse HTTP/2
-connections, and it can [cache GET
-requests](/docs/web/get-requests-and-caching/). That's why we recommend a
-separate client with the Connect transport for unary RPCs.
+Each WebSocket requires a full connection and upgrade handshake over HTTP/1.1.
+That overhead is negligible for a long-running stream, but it would add latency
+to every unary or short-lived RPC. That's why the protocol doesn't allow
+WebSockets for unary and server-streaming RPCs, and why the transport keeps
+them on HTTP.
 
 ## Transport options
 
-The WebSocket transport accepts the following options. Only `baseUrl` is
-required; the other values shown are the defaults:
+The [options of the Connect transport](/docs/web/choosing-a-protocol/#connect)
+apply to RPCs over a WebSocket as well, with two exceptions that only apply to
+RPCs over HTTP:
 
-```ts
-import { createConnectWebSocketTransport } from "@connectrpc/connect-web";
+- `fetch`, including fetch options such as `credentials`. The browser always
+  attaches the user's cookies to a WebSocket handshake.
+- `useHttpGet`, which only applies to unary RPCs.
 
-const transport = createConnectWebSocketTransport({
-  // WebSockets will connect to <baseUrl>/<package>.<service>/<method>
-  baseUrl: "https://example.com",
+With `useBinaryFormat`, the transport asks the server for the binary format
+when it opens the WebSocket. Otherwise, it asks for JSON.
 
-  // By default, this transport uses the JSON format.
-  // Set this option to true to use the binary format. Servers
-  // aren't required to support it.
-  useBinaryFormat: false,
-
-  // Interceptors apply to all calls running through this transport.
-  interceptors: [],
-
-  // The timeout in milliseconds to apply to all RPCs. It can be
-  // overridden for an individual call with the timeoutMs option.
-  defaultTimeoutMs: undefined,
-
-  // Options for Protobuf JSON serialization.
-  jsonOptions: {},
-
-  // Options for Protobuf binary serialization.
-  binaryOptions: {},
-});
-```
+[Interceptors](/docs/web/interceptors/) apply to RPCs over a WebSocket too. An
+interceptor sees such an RPC as a `GET` request with a `ws` or `wss` URL and
+without the headers of the Connect protocol.
 
 ## Headers and trailers
 
 The API for [headers and trailers](/docs/web/headers-and-trailers/) is the same
-as with the other transports, but the headers aren't HTTP headers. Browsers
+as for RPCs over HTTP, but the headers aren't HTTP headers. Browsers
 don't allow setting custom headers on a WebSocket handshake, so the transport
 sends your request headers in the first message on the WebSocket, and the server
 sends its response headers the same way. Only your Connect service sees them.
@@ -168,7 +149,7 @@ You set request headers in the call options, and read response headers and
 trailers with `onHeader` and `onTrailer`:
 
 ```ts
-const res = streamingClient.converse(sentences(), {
+const res = client.converse(sentences(), {
   headers: { Authorization: "Bearer AbCdEf123456" },
   onHeader: (headers) => console.log(headers),
   onTrailer: (trailers) => console.log(trailers),
@@ -204,7 +185,8 @@ with a `ConnectError` with code `Canceled`.
 
 A timeout is sent to the server in the `connect-timeout-ms` query parameter of
 the handshake URL, because the transport can't set a header there. Both the
-client and the server enforce it.
+client and the server enforce it. It limits the duration of the whole RPC, not
+the time between two messages.
 
 :::note
 A server can limit how long a WebSocket RPC may run, whether or not the client
@@ -230,6 +212,7 @@ service are reported with these codes:
 | A request header is reserved or isn't ASCII | `Internal` |
 | A request header isn't on the server's allow list | `Internal` |
 | A response message can't be parsed | `InvalidArgument` |
+| The server sent more than one response to a client-streaming RPC | `Unimplemented` |
 | The server's response doesn't otherwise follow the protocol | `Internal` |
 
 ## Cross-origin requests
@@ -244,15 +227,29 @@ of allowed origins. See the documentation for
 [Python](/docs/python/websockets/#cross-origin-handshakes), and
 [Rust](/docs/rust/websockets/#cross-origin-handshakes).
 
+:::note
+A browser doesn't tell a page why a WebSocket handshake failed. A server
+without WebSocket support, a rejected origin, and an unreachable host all look
+the same to the client, and all fail with code `Unavailable`. The HTTP response
+of the handshake in the browser's network inspector shows the actual reason.
+:::
+
+## Compression
+
+Messages on a WebSocket aren't compressed by the transport. The browser
+negotiates WebSocket compression (`permessage-deflate`) with the server during
+the handshake, if the server supports it.
+
 ## Inspecting traffic
 
 With the JSON format, the messages on the WebSocket are readable in the
-browser's network inspector. Every message starts with a one-letter marker for
+browser's network inspector. With the binary format, request and response
+messages are binary, and the others stay readable. Every message starts with a one-letter marker for
 the message type:
 
 | Marker | Meaning |
 |---|---|
-| `M` | Request/response headers, as a list of `["name", "value"]` pairs |
+| `M` | Request/response headers, as a list of `["name", "value", ...]` entries |
 | `B` | Request/response message |
 | `C` | The client is done sending |
 | `S` | The end of the RPC, containing trailers and the error, if any |

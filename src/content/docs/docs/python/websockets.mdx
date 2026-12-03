@@ -7,16 +7,21 @@ import WebSocketAuth from '../_websocket-auth.mdx';
 
 <VersionWarning />
 
-Connect for Python supports Connect over WebSocket in ASGI applications. It
-carries each RPC over its own WebSocket connection. Web browsers can't stream a
-request body with the fetch API, so this is how the [WebSocket
-transport](/docs/web/websockets/) in `connect-web` makes client-streaming and
+Connect for Python supports [WebSocket
+streaming](/docs/protocol/#websocket-streaming) in ASGI applications. It's an
+optional part of the Connect protocol that carries a client-streaming or
+bidirectional-streaming RPC over its own WebSocket connection. Web browsers
+can't stream a request body with the fetch API, so this is how
+[`connect-web`](/docs/web/websockets/) makes client-streaming and
 bidirectional-streaming calls.
 
-WebSocket support is opt-in on both sides: the server has to enable it, and
-clients have to use a WebSocket transport. WSGI can't upgrade a connection, so
-WSGI applications only serve RPCs over HTTP, and the Python client doesn't
-support WebSockets.
+WebSockets carry only those two RPC types. Unary and server-streaming RPCs
+always run over HTTP.
+
+WebSocket support is opt-in on the server. Clients in a web browser use it
+automatically for client-streaming and bidirectional-streaming RPCs. WSGI can't
+upgrade a connection, so WSGI applications only serve RPCs over HTTP, and the
+Python client doesn't support WebSockets.
 
 ## Enabling WebSockets on a server
 
@@ -40,9 +45,12 @@ app = GreetServiceASGIApplication(
 )
 ```
 
-Each procedure then accepts a WebSocket upgrade on its usual path. Clients that
-don't upgrade are unaffected. A handler can check which protocol an RPC uses
-with `ctx.protocol`.
+Each client-streaming and bidirectional-streaming procedure then accepts a
+WebSocket upgrade on its usual path. Clients that don't upgrade are unaffected.
+A handler can check which protocol an RPC uses with `ctx.protocol`.
+
+The application rejects a WebSocket for a unary or server-streaming procedure
+with code `unimplemented`, without calling the handler.
 
 The list of allowed headers is empty by default. If you leave it out, every
 WebSocket RPC that sends a request header fails. See [Request
@@ -56,8 +64,11 @@ The ASGI server has to support WebSockets too:
   send a close frame for some protocol errors, so clients see a lost connection
   instead of an error.
 
-Turn off per-message compression in the server, since Connect over WebSocket
-doesn't use it. For uvicorn, pass `--ws-per-message-deflate=false`.
+WebSocket RPCs are only compressed with the WebSocket compression extension
+(`permessage-deflate`), and the Connect protocol requires that it doesn't share
+a compression context between messages (`no_context_takeover` in both
+directions). Turn off per-message compression in the ASGI server unless it
+enforces that. For uvicorn, pass `--ws-per-message-deflate=false`.
 
 ## Message size limits
 
@@ -94,7 +105,10 @@ sets to convey identity, such as the user header of an authenticating proxy.
 [CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the user's
 cookies to the handshake without a preflight. By default, the application
 accepts a handshake only if the host and port in its `Origin` header match the
-`Host` header, and rejects other handshakes with HTTP status 403.
+`Host` header, and rejects other handshakes with HTTP status 403. The scheme
+isn't compared, so this works behind a proxy that terminates TLS. Handshakes
+without an `Origin` header, which don't come from browsers, are always
+accepted.
 
 If your web application is served from a different origin, or a proxy in front
 of the server rewrites `Host`, list the origins to allow with
@@ -117,4 +131,5 @@ allow can open streams with the user's cookies.
 
 Clients send their deadline in the `connect-timeout-ms` query parameter of the
 handshake URL. The `timeout` option of the application applies to WebSocket RPCs
-as well, and the shorter of the two wins.
+as well, and the shorter of the two wins. A deadline limits the duration of the
+whole RPC, not the time between two messages.

@@ -4,14 +4,20 @@ title: WebSockets
 
 import WebSocketAuth from '../_websocket-auth.mdx';
 
-`connect-go` supports Connect over WebSocket, which carries each RPC over its
-own WebSocket connection. Web browsers can't stream a request body with the
-fetch API, so this is how the [WebSocket transport](/docs/web/websockets/) in
-`connect-web` makes client-streaming and bidirectional-streaming calls. It
-also runs bidirectional streams over HTTP/1.1.
+`connect-go` supports [WebSocket
+streaming](/docs/protocol/#websocket-streaming), an optional part of the
+Connect protocol that carries a client-streaming or bidirectional-streaming
+RPC over its own WebSocket connection. Web browsers
+can't stream a request body with the fetch API, so this is how
+[`connect-web`](/docs/web/websockets/) makes client-streaming and
+bidirectional-streaming calls. It also runs bidirectional streams over
+HTTP/1.1.
 
-WebSocket support is opt-in on both sides: the server has to enable it, and
-clients have to use a WebSocket transport.
+WebSockets carry only those two RPC types. Unary and server-streaming RPCs
+always run over HTTP.
+
+WebSocket support is opt-in on the server. Clients in a web browser use it
+automatically for client-streaming and bidirectional-streaming RPCs.
 
 ## Enabling WebSockets on a server
 
@@ -29,33 +35,22 @@ connecthttp.Mount(mux, server,
 )
 ```
 
-Each procedure then accepts a WebSocket upgrade on its usual path, alongside
-the Connect, gRPC, and gRPC-Web protocols. Clients that don't upgrade are
-unaffected.
+Each client-streaming and bidirectional-streaming procedure then accepts a
+WebSocket upgrade on its usual path, and continues to accept the Connect, gRPC,
+and gRPC-Web protocols over HTTP. Clients that don't upgrade are unaffected.
+
+The server rejects a WebSocket for a unary or server-streaming procedure with
+code `unimplemented`, without calling the handler.
 
 The list of allowed headers is empty by default. If you leave it out, every
 WebSocket RPC that sends a request header fails. See
 [Request headers](#request-headers).
 
-To accept WebSockets only for streaming procedures, enable the options per
-procedure with `connecthttp.WithConditionalOptions`:
-
-```go
-connecthttp.Mount(mux, server, connecthttp.WithConditionalOptions(
-	func(spec connect.Spec) []connecthttp.Option {
-		if spec.StreamType == connect.StreamTypeUnary {
-			return nil
-		}
-		return []connecthttp.Option{
-			connecthttp.WithWebSocket(),
-			connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
-		}
-	},
-))
-```
-
-The WebSocket handshake uses HTTP/1.1. WebSockets over HTTP/2
-([RFC 8441](https://www.rfc-editor.org/rfc/rfc8441)) aren't supported.
+The WebSocket handshake uses HTTP/1.1, so the server has to accept HTTP/1.1
+connections. It can serve HTTP/2 on the same listener for RPCs over HTTP, but
+a server that only accepts HTTP/2, including h2c, can't accept a WebSocket.
+WebSockets over HTTP/2 ([RFC 8441](https://www.rfc-editor.org/rfc/rfc8441))
+aren't supported.
 
 ## Authentication and HTTP middleware
 
@@ -82,8 +77,9 @@ sets to convey identity, such as the user header of an authenticating proxy.
 
 [CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the
 user's cookies to the handshake without a preflight. By default, the server
-accepts a handshake only if the host in its `Origin` header matches the host of
-the request, and rejects other handshakes with HTTP status 403. Handshakes
+accepts a handshake only if the host and port in its `Origin` header match the
+`Host` header, and rejects other handshakes with HTTP status 403. The scheme
+isn't compared, so this works behind a proxy that terminates TLS. Handshakes
 without an `Origin` header, which don't come from browsers, are always
 accepted.
 
@@ -106,10 +102,14 @@ with the user's cookies.
 ## Timeouts and limits
 
 - Clients send their deadline in the `connect-timeout-ms` query parameter of
-  the handshake URL, and the server enforces it like any other deadline.
+  the handshake URL, and the server enforces it like any other deadline. It
+  limits the duration of the whole RPC, not the time between two messages.
 - After the upgrade, the server waits up to 10 seconds for the first message.
 - `connecthttp.WithReadMaxBytes` and `connecthttp.WithSendMaxBytes` apply to
   the messages of WebSocket RPCs as well.
+- Messages are only compressed with the WebSocket compression extension
+  (`permessage-deflate`), which the client and the server negotiate during
+  the handshake. The compression options for RPCs over HTTP don't apply.
 - The server only answers pings from the client while the handler is receiving.
   A handler that stops calling `Receive` for longer than the client's idle
   timeout may lose the connection.
@@ -134,9 +134,9 @@ client := greetv1connect.NewGreetServiceClient(
 )
 ```
 
-Every RPC on the transport then runs over its own WebSocket connection. To keep
-unary RPCs on plain HTTP, use `connecthttp.WithConditionalOptions` as shown
-above.
+Every client-streaming and bidirectional-streaming RPC on the transport then
+runs over its own WebSocket connection. Unary and server-streaming RPCs stay
+on HTTP.
 
 The `Timeout` of an `*http.Client` only bounds the handshake. Use a context
 deadline to bound an RPC. Other implementations of `connecthttp.HTTPClient`
