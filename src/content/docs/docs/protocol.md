@@ -922,9 +922,10 @@ internal whitespace (a whitespace-only value becomes empty).
 
 Values for keys ending in `-bin` carry arbitrary bytes base64-encoded with the
 standard alphabet. Senders MUST NOT pad base64 values, and receivers MUST accept
-both padded and unpadded values. Receivers SHOULD NOT treat invalid base64 as a
-protocol error while parsing `M`, and SHOULD instead report it when the
-application decodes the value. Except for invalid base64 on `-bin` keys, any
+both padded and unpadded values. Receivers MUST trim leading and trailing space
+and horizontal tab from these values too. Receivers SHOULD NOT treat invalid
+base64 as a protocol error while parsing `M`, and SHOULD instead report it when
+the application decodes the value. Except for invalid base64 on `-bin` keys, any
 violation of these rules is a protocol error.
 
 #### Request Metadata and Allow List
