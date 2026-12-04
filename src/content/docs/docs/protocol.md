@@ -6,7 +6,7 @@ sidebar:
 ---
 
 This document specifies the Connect protocol for making RPCs over HTTP, along
-with an optional WebSocket transport for client-streaming and
+with optional WebSocket streaming for client-streaming and
 bidirectional-streaming RPCs. Except for the WebSocket opening handshake (which
 uses HTTP/1.1), the protocol does _not_ depend on framing details specific to a
 particular HTTP version.
@@ -41,7 +41,7 @@ requires HTTP/2, while the other RPC types also support HTTP/1.1. The protocol
 doesn't use HTTP trailers at all, so it works with any networking
 infrastructure. To support client streaming and bidirectional streaming in web
 browsers (where `fetch` cannot stream a full-duplex request body) and over
-HTTP/1.1-only infrastructure, Connect also defines an optional WebSocket mode
+HTTP/1.1-only infrastructure, Connect also defines optional WebSocket streaming
 for those two RPC types.
 
 Unary RPCs use the `application/proto` and `application/json` Content-Types and
