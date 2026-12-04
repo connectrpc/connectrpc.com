@@ -168,6 +168,10 @@ export default defineConfig({
                   label: "007: Rust Implementation",
                   slug: "docs/governance/rfc/007-rust-implementation",
                 },
+                {
+                  label: "008: WebSocket Streaming",
+                  slug: "docs/governance/rfc/008-websocket-streaming",
+                },
               ],
             },
           ],
