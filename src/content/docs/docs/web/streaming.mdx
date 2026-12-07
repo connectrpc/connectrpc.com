@@ -1,38 +1,54 @@
 ---
-title: WebSockets
-description: "Use client streaming and bidirectional streaming RPCs from the browser with Connect over WebSocket in connect-web."
+title: Streaming
+description: "Call server-streaming, client-streaming, and bidirectional-streaming RPCs from the browser with connect-web."
 ---
 
-The Fetch API can't stream a request body in most browsers, so over HTTP, a
-browser can only make unary and server-streaming RPCs. The Connect transport
-removes that limitation by running client-streaming and
-bidirectional-streaming RPCs over a
-[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), using
-the same generated code and the same client.
+Connect for Web supports all three types of streaming RPCs with the same client
+and transport as unary RPCs:
 
-Unary and server-streaming RPCs keep using the Fetch API, where they benefit
-from HTTP/2 and [GET requests](/docs/web/get-requests-and-caching/). The
-transport picks the route from the type of the RPC, and there's no option to
-change it.
+- In _server streaming_, the client sends one message, and the server responds
+  with a stream of messages.
+- In _client streaming_, the client sends a stream of messages, and the server
+  responds with one message.
+- In _bidirectional streaming_, both sides send a stream of messages, in any
+  order.
 
-## Calling streaming RPCs
+Server streaming works out of the box. Like unary RPCs, server-streaming RPCs
+run over the Fetch API, and any Connect server supports them.
 
-You don't need a separate transport or client. Create a client with
-`createConnectTransport()` as usual:
+Client streaming and bidirectional streaming need support from your server. The
+Fetch API can't stream a request body in most browsers, so the Connect
+transport runs these RPCs over a
+[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
+instead, and your server has to accept WebSockets. To enable them on your
+server, see the documentation for [Go](/docs/go/streaming/#websockets),
+[Python](/docs/python/streaming/#websockets), and
+[Rust](/docs/rust/streaming/#websockets).
+
+You call every RPC the same way: the transport picks the route from the type of
+the RPC. The gRPC-web transport only supports unary and server-streaming RPCs.
+
+## Server streaming
+
+For server-streaming RPCs, the method on the client returns an async iterable
+of response messages:
 
 ```ts
-import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
-import { ElizaService } from "./gen/eliza_pb";
-
-const client = createClient(
-  ElizaService,
-  createConnectTransport({ baseUrl: "https://example.com" })
-);
+for await (const res of client.introduce({ name: "Joseph" })) {
+  console.log(res.sentence);
+}
 ```
 
-For client-streaming and bidirectional-streaming RPCs, the method on the client
-takes an async iterable of request messages. An async generator is the simplest
+The callback client takes a function that is called for every response
+message instead. See [Using clients](/docs/web/using-clients/#callbacks).
+
+## Client and bidirectional streaming
+
+Client-streaming and bidirectional-streaming RPCs run over a WebSocket, so they
+only work if your server supports WebSockets. Otherwise, they fail with code
+`Unavailable` because the WebSocket can't be opened.
+
+The method on the client takes an async iterable of request messages. An async generator is the simplest
 way to provide one:
 
 ```ts
@@ -69,14 +85,15 @@ for await (const res of client.converse(requests)) {
 }
 ```
 
-## Server support
+The callback client doesn't support client-streaming and bidirectional-streaming
+RPCs.
 
-Your server has to support WebSockets for client-streaming and
-bidirectional-streaming RPCs. Without it, these RPCs fail with code
-`Unavailable` because the WebSocket can't be opened, while unary and
-server-streaming RPCs are unaffected. See WebSockets for
-[Go](/docs/go/websockets/), [Python](/docs/python/websockets/), and
-[Rust](/docs/rust/websockets/) to enable it on your server.
+## How client and bidirectional streaming work
+
+The rest of this page covers the differences you may notice because
+client-streaming and bidirectional-streaming RPCs run over a WebSocket.
+
+### Connections
 
 The transport connects to the same URL as for HTTP, with the `http` or `https`
 scheme of the base URL replaced by `ws` or `wss`. With a base URL of
@@ -85,21 +102,16 @@ scheme of the base URL replaced by `ws` or `wss`. With a base URL of
 base URL such as `"/"` resolves against the page, the same way as with the
 Fetch API. The base URL must use `http` or `https`.
 
-Every RPC over WebSocket opens its own connection and closes it when the RPC
-ends. RPCs aren't multiplexed over a shared connection.
+Every RPC opens its own WebSocket connection and closes it when the RPC ends.
+RPCs aren't multiplexed over a shared connection.
 
-## Transport options
+The [transport options](/docs/web/choosing-a-protocol/#connect) apply, except
+for `fetch` and `useHttpGet`. With `useBinaryFormat`, messages on the WebSocket
+use the binary format as well. Interceptors see the RPC as a `GET` request to
+the `ws` or `wss` URL. The transport sends the request headers when the
+interceptor calls `next()`, so changes to them after that have no effect.
 
-The options of `createConnectTransport()` apply to RPCs over WebSocket, except
-for `fetch` and `useHttpGet`, which only apply to RPCs over HTTP. With
-`useBinaryFormat`, messages on the WebSocket use the binary format as well. See
-[Choosing a protocol](/docs/web/choosing-a-protocol/#connect) for all options.
-
-Interceptors see an RPC over WebSocket as a `GET` request to the `ws` or `wss`
-URL. The transport sends the request headers when the interceptor calls
-`next()`, so changes to them after that have no effect.
-
-## Headers and trailers
+### Headers and trailers
 
 The API for [headers and trailers](/docs/web/headers-and-trailers/) is the same
 as for other RPCs, but the headers aren't HTTP headers. Browsers don't allow
@@ -131,9 +143,9 @@ The server must allow each request header by name, much like
 `Access-Control-Allow-Headers` in [CORS](/docs/cors/). The list is empty by
 default, so until you add `Authorization` to the server's allow list, the call
 above fails with code `Internal`, and the error message names the header. See
-the documentation for [Go](/docs/go/websockets/#request-headers),
-[Python](/docs/python/websockets/#request-headers), and
-[Rust](/docs/rust/websockets/#request-headers).
+the documentation for [Go](/docs/go/streaming/#request-headers),
+[Python](/docs/python/streaming/#request-headers), and
+[Rust](/docs/rust/streaming/#request-headers).
 :::
 
 On a regular HTTP request, the browser doesn't let a page set headers such as
@@ -144,7 +156,7 @@ before opening the WebSocket. Blocked headers include `Cookie`, `Host`,
 `Origin`, `Content-Type`, and `Content-Encoding`, and any header starting with
 `Connect-`, `Proxy-`, or `Sec-`. Header values must be ASCII.
 
-## Cancellation and timeouts
+### Cancellation and timeouts
 
 You cancel calls and set timeouts as described in [Cancellation and
 timeouts](/docs/web/cancellation-and-timeouts/). If the `AbortSignal` in the
@@ -163,7 +175,7 @@ well. If you keep streams open for a long time, make sure your application can
 reconnect.
 :::
 
-## Errors
+### Errors
 
 Errors from the server appear as a [ConnectError](/docs/web/errors/) with the
 code, message, and details that it sent. Errors that don't come from your
@@ -185,7 +197,7 @@ Browsers don't tell scripts why a WebSocket couldn't be opened, so the error for
 a rejected handshake is the same as for an unreachable server. Check the
 browser's console and network inspector for the reason.
 
-## Cross-origin requests
+### Cross-origin requests
 
 [CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the user's
 cookies to the handshake without a preflight. Instead, servers check the
@@ -193,11 +205,11 @@ cookies to the handshake without a preflight. Instead, servers check the
 same host as the server. If your web application and your API are served from
 different origins, add the origin of your web application to the server's list
 of allowed origins. See the documentation for
-[Go](/docs/go/websockets/#cross-origin-handshakes),
-[Python](/docs/python/websockets/#cross-origin-handshakes), and
-[Rust](/docs/rust/websockets/#cross-origin-handshakes).
+[Go](/docs/go/streaming/#cross-origin-handshakes),
+[Python](/docs/python/streaming/#cross-origin-handshakes), and
+[Rust](/docs/rust/streaming/#cross-origin-handshakes).
 
-## Inspecting traffic
+### Inspecting traffic
 
 With the JSON format, the messages on the WebSocket are readable in the
 browser's network inspector. Every message starts with a one-letter marker for

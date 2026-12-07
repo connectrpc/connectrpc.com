@@ -261,23 +261,26 @@ return the start time to compute the RPC's duration.
 
 ## Authentication
 
-Don't use interceptors to authenticate requests on the server. Handlers run
-unary interceptors _after_ the request message has been read, decompressed, and
-deserialized. An interceptor-based check lets unauthenticated clients consume
-memory and CPU on your server. Instead, authenticate with ASGI or WSGI middleware,
-which runs before Connect reads the request body.
+Authenticate requests with a metadata interceptor. Metadata interceptors at the front of the
+`interceptors` list run before Connect reads or parses the request message, so rejecting an
+unauthenticated call there costs no decoding work. They also see the request headers of
+[RPCs over WebSockets](/docs/python/streaming/#websockets), which clients send in the first message
+on the WebSocket, where ASGI middleware can't see them.
 
-The middleware below checks the `Authorization` header and rejects failures with HTTP 401, which
-clients report as `unauthenticated` for all three protocols. It passes the caller's identity to
-handlers in a [`ContextVar`](https://docs.python.org/3/library/contextvars.html), since Connect
-handlers don't see the ASGI scope or WSGI environ.
+The interceptor below checks the `Authorization` header and rejects failures with
+`Code.UNAUTHENTICATED`. It passes the caller's identity to handlers in a
+[`ContextVar`](https://docs.python.org/3/library/contextvars.html), and resets it when the RPC ends.
 
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
     ```python
     import hmac
-    from contextvars import ContextVar
+    from contextvars import ContextVar, Token
+
+    from connectrpc.code import Code
+    from connectrpc.errors import ConnectError
+    from connectrpc.request import RequestContext
 
     current_user: ContextVar[str] = ContextVar("current_user")
 
@@ -289,25 +292,15 @@ handlers don't see the ASGI scope or WSGI environ.
         return None
 
 
-    class AuthMiddleware:
-        def __init__(self, app) -> None:
-            self.app = app
-
-        async def __call__(self, scope, receive, send) -> None:
-            if scope["type"] != "http":
-                await self.app(scope, receive, send)
-                return
-            headers = dict(scope["headers"])
-            user = authenticate(headers.get(b"authorization", b"").decode("latin-1"))
+    class AuthInterceptor:
+        async def on_start(self, ctx: RequestContext) -> Token[str]:
+            user = authenticate(ctx.request_headers().get("authorization", ""))
             if user is None:
-                await send({"type": "http.response.start", "status": 401, "headers": []})
-                await send({"type": "http.response.body", "body": b""})
-                return
-            token = current_user.set(user)
-            try:
-                await self.app(scope, receive, send)
-            finally:
-                current_user.reset(token)
+                raise ConnectError(Code.UNAUTHENTICATED, "invalid credentials")
+            return current_user.set(user)
+
+        async def on_end(self, token: Token[str], ctx: RequestContext, error: Exception | None) -> None:
+            current_user.reset(token)
     ```
 
   </TabItem>
@@ -315,7 +308,11 @@ handlers don't see the ASGI scope or WSGI environ.
 
     ```python
     import hmac
-    from contextvars import ContextVar
+    from contextvars import ContextVar, Token
+
+    from connectrpc.code import Code
+    from connectrpc.errors import ConnectError
+    from connectrpc.request import RequestContext
 
     current_user: ContextVar[str] = ContextVar("current_user")
 
@@ -327,27 +324,21 @@ handlers don't see the ASGI scope or WSGI environ.
         return None
 
 
-    class AuthMiddleware:
-        def __init__(self, app) -> None:
-            self.app = app
-
-        def __call__(self, environ, start_response):
-            user = authenticate(environ.get("HTTP_AUTHORIZATION", ""))
+    class AuthInterceptor:
+        def on_start_sync(self, ctx: RequestContext) -> Token[str]:
+            user = authenticate(ctx.request_headers().get("authorization", ""))
             if user is None:
-                start_response("401 Unauthorized", [])
-                return []
-            current_user.set(user)
-            return self.app(environ, start_response)
-    ```
+                raise ConnectError(Code.UNAUTHENTICATED, "invalid credentials")
+            return current_user.set(user)
 
-    The WSGI server iterates streaming responses after `__call__` returns, so the middleware
-    leaves `current_user` set rather than resetting it. Every request that reaches the application
-    sets it first.
+        def on_end_sync(self, token: Token[str], ctx: RequestContext, error: Exception | None) -> None:
+            current_user.reset(token)
+    ```
 
   </TabItem>
 </Tabs>
 
-Wrap your application with the middleware, and read `current_user` in handlers:
+Put the interceptor first in the list, and read `current_user` in handlers:
 
 <Tabs syncKey="python-type">
   <TabItem label="Async">
@@ -357,7 +348,7 @@ Wrap your application with the middleware, and read `current_user` in handlers:
         async def greet(self, request: GreetRequest, ctx: RequestContext) -> GreetResponse:
             return GreetResponse(greeting=f"Hello, {request.name}! You are {current_user.get()}.")
 
-    app = AuthMiddleware(GreetServiceASGIApplication(Greeter()))
+    app = GreetServiceASGIApplication(Greeter(), interceptors=[AuthInterceptor()])
     ```
 
   </TabItem>
@@ -368,8 +359,11 @@ Wrap your application with the middleware, and read `current_user` in handlers:
         def greet(self, request: GreetRequest, ctx: RequestContext) -> GreetResponse:
             return GreetResponse(greeting=f"Hello, {request.name}! You are {current_user.get()}.")
 
-    app = AuthMiddleware(GreetServiceWSGIApplication(Greeter()))
+    app = GreetServiceWSGIApplication(Greeter(), interceptors=[AuthInterceptor()])
     ```
 
   </TabItem>
 </Tabs>
+
+A metadata interceptor that follows a message interceptor in the list runs after the request message
+is parsed, so keep authentication ahead of interceptors that read messages.

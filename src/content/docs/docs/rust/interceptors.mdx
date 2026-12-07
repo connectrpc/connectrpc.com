@@ -19,13 +19,18 @@ interceptors can make debugging difficult.
 
 ## Interceptors are traits
 
-Interceptors implement the `Interceptor` trait, which has a method for unary
-RPCs and a method for streaming RPCs. Each method receives the request and a
-`Next` continuation that calls the rest of the chain, ending with your handler:
+Interceptors implement the `Interceptor` trait, which has a method for the
+request head, a method for unary RPCs, and a method for streaming RPCs. The
+unary and streaming methods receive the request and a `Next` continuation that
+calls the rest of the chain, ending with your handler:
 
 ```rust
 #[async_trait]
 pub trait Interceptor: Send + Sync + 'static {
+    async fn intercept_head(&self, head: &mut RequestHead<'_>) -> Result<(), ConnectError> {
+        Ok(())
+    }
+
     async fn intercept_unary(
         &self,
         req: UnaryRequest,
@@ -45,8 +50,9 @@ pub trait Interceptor: Send + Sync + 'static {
 }
 ```
 
-Both methods default to calling `next`, so you can omit implementations for
-request types you don't use.
+All methods default to passing the request on, so you can omit implementations
+you don't need. `intercept_head` runs before Connect reads the request body,
+and the other two run after it.
 
 ## An example
 
@@ -139,12 +145,56 @@ let client = GreetServiceClient::new(
 
 ## Authentication
 
-Don't use interceptors to authenticate requests on the server. Handlers run
-interceptors _after_ the request body has been read and decompressed. An
-interceptor-based check lets unauthenticated clients consume memory and CPU
-on your server. Instead, authenticate at the HTTP layer with Tower middleware,
-which runs before Connect reads the request body. The [middleware
-example][middleware-example] shows how to authenticate requests with axum
-middleware and pass the caller's identity to handlers.
+Authenticate requests in `intercept_head`. It runs before Connect reads any of
+the request body, so rejecting an unauthenticated call there costs only the
+request head. It also sees the request headers of [RPCs over
+WebSockets](/docs/rust/streaming/#websockets), which clients send in the first
+message on the WebSocket, where Tower middleware can't see them.
+
+The interceptor below checks the `Authorization` header and rejects failures
+with `unauthenticated`. It passes the caller's identity to handlers in the
+request extensions:
+
+```rust
+use connectrpc::{ConnectError, Interceptor, RequestHead};
+
+#[derive(Clone)]
+pub struct Caller(pub String);
+
+pub struct AuthInterceptor;
+
+fn authenticate(authorization: &str) -> Option<String> {
+    // Look the credentials up in your user store. This example accepts one token.
+    (authorization == "Bearer open-sesame").then(|| "alice".to_owned())
+}
+
+#[connectrpc::async_trait]
+impl Interceptor for AuthInterceptor {
+    async fn intercept_head(&self, head: &mut RequestHead<'_>) -> Result<(), ConnectError> {
+        let authorization = head
+            .header("authorization")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default();
+        let Some(user) = authenticate(authorization) else {
+            return Err(ConnectError::unauthenticated("invalid credentials"));
+        };
+        head.extensions_mut().insert(Caller(user));
+        Ok(())
+    }
+}
+```
+
+Register it with `with_interceptor`, and read the caller in handlers:
+
+```rust
+let caller = ctx.extensions().get::<Caller>().map(|caller| caller.0.as_str());
+```
+
+`intercept_head` runs before the request deadline applies. If it waits on a
+slow dependency, such as a remote token service, wrap the wait in
+`tokio::time::timeout`.
+
+You can also authenticate at the HTTP layer with Tower middleware, as in the
+[middleware example][middleware-example], but only for RPCs over HTTP.
 
 [middleware-example]: https://github.com/connectrpc/connect-rust/tree/main/examples/middleware
