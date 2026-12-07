@@ -148,47 +148,31 @@ let client = GreetServiceClient::new(
 Authenticate requests in `intercept_head`. It runs before Connect reads any of
 the request body, so rejecting an unauthenticated call there costs only the
 request head. It also sees the request headers of [RPCs over
-WebSockets](/docs/rust/streaming/#websockets), which clients send in the first
+WebSockets](/docs/rust/deployment/#websockets), which clients send in the first
 message on the WebSocket, where Tower middleware can't see them.
 
-The interceptor below checks the `Authorization` header and rejects failures
-with `unauthenticated`. It passes the caller's identity to handlers in the
-request extensions:
+The interceptor below rejects requests without an `Acme-Token` header with
+`unauthenticated`:
 
 ```rust
 use connectrpc::{ConnectError, Interceptor, RequestHead};
 
-#[derive(Clone)]
-pub struct Caller(pub String);
-
 pub struct AuthInterceptor;
-
-fn authenticate(authorization: &str) -> Option<String> {
-    // Look the credentials up in your user store. This example accepts one token.
-    (authorization == "Bearer open-sesame").then(|| "alice".to_owned())
-}
 
 #[connectrpc::async_trait]
 impl Interceptor for AuthInterceptor {
     async fn intercept_head(&self, head: &mut RequestHead<'_>) -> Result<(), ConnectError> {
-        let authorization = head
-            .header("authorization")
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default();
-        let Some(user) = authenticate(authorization) else {
-            return Err(ConnectError::unauthenticated("invalid credentials"));
-        };
-        head.extensions_mut().insert(Caller(user));
+        if head.header("acme-token").is_none_or(|token| token.is_empty()) {
+            return Err(ConnectError::unauthenticated("no token provided"));
+        }
         Ok(())
     }
 }
 ```
 
-Register it with `with_interceptor`, and read the caller in handlers:
-
-```rust
-let caller = ctx.extensions().get::<Caller>().map(|caller| caller.0.as_str());
-```
+Register it with `with_interceptor`. To pass the caller's identity to handlers,
+insert it with `head.extensions_mut()`, and read it in handlers with
+`ctx.extensions()`.
 
 `intercept_head` runs before the request deadline applies. If it waits on a
 slow dependency, such as a remote token service, wrap the wait in

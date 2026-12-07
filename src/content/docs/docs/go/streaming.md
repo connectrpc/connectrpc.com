@@ -34,9 +34,6 @@ for more information.
 
 All that said, `connect-go` fully supports all three types of streaming. All
 streaming subtypes work with the gRPC, gRPC-Web, and Connect protocols.
-Web browsers can't stream a request body, so they make client-streaming and
-bidirectional-streaming calls over [WebSockets](#websockets), which the server
-has to enable.
 
 ## Streaming variants
 
@@ -249,10 +246,20 @@ JSON: instead, they use protocol-specific Content-Types like
 `application/connect+proto`, `application/grpc+json`, or
 `application/grpc-web+proto`.
 
+The Connect protocol has a second representation for client streaming and
+bidirectional streaming, because web browsers can't stream a request body with
+the fetch API: each RPC runs over its own WebSocket connection, with one
+WebSocket message per request or response message. `connect-go` supports it
+if you pass `connecthttp.WithWebSocket()` to `connecthttp.Mount`. See
+[Deployment](/docs/go/deployment/#websockets) for the details.
+
 ## Headers and trailers
 
 [As in unary RPC](/docs/go/headers-and-trailers/), headers are plain HTTP headers,
-with the same ASCII-only restrictions and binary header support.
+with the same ASCII-only restrictions and binary header support. Over a
+WebSocket, headers travel in the first message instead, and the server only
+accepts the request headers on its
+[allow list](/docs/go/deployment/#request-headers).
 
 Each protocol sends response trailers differently: they may be sent as HTTP
 trailers, a block of HTTP-formatted data at the end of the response body, or a
@@ -380,150 +387,3 @@ Our [simple authentication interceptor](/docs/go/interceptors/) needs no
 changes to support the new client streaming RPC. The same interceptors run
 for every RPC, and we apply them just as we did before, passing them to
 `connect.NewClient` and `connect.NewServer`.
-
-## WebSockets
-
-`connect-go` supports WebSocket streaming, an optional mode of the Connect
-protocol that carries each client-streaming or bidirectional-streaming RPC over
-its own WebSocket connection. Web browsers can't stream a request body with the
-fetch API, so this is how [Connect for Web](/docs/web/streaming/) makes
-client-streaming and bidirectional-streaming calls. It also runs bidirectional
-streams over HTTP/1.1.
-
-Unary and server-streaming RPCs always use HTTP, where they benefit from HTTP/2
-multiplexing and caching. WebSocket support is opt-in on both sides: the server
-has to enable it, and clients have to enable it too.
-
-### Enabling WebSockets on a server
-
-Pass `connecthttp.WithWebSocket()` to `connecthttp.Mount`, and list the
-request headers your clients send with
-`connecthttp.WithWebSocketAllowedHeaders`:
-
-```go
-server := connect.NewServer()
-greetv1connect.RegisterGreetServiceHandler(server, greeter)
-mux := http.NewServeMux()
-connecthttp.Mount(mux, server,
-	connecthttp.WithWebSocket(),
-	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
-)
-```
-
-Client-streaming and bidirectional-streaming procedures then accept a
-WebSocket upgrade on their usual path, alongside the Connect, gRPC, and gRPC-Web
-protocols. Clients that don't upgrade are unaffected. A WebSocket call to a
-unary or server-streaming procedure fails with code `unimplemented`.
-
-The list of allowed headers is empty by default. If you leave it out, every
-WebSocket RPC that sends a request header fails. See
-[Request headers](#request-headers).
-
-To enable WebSockets for only some procedures, pass the options through
-`connecthttp.WithConditionalOptions`. A handshake for a procedure without
-WebSocket support is rejected with HTTP status 400.
-
-The WebSocket handshake uses HTTP/1.1. WebSockets over HTTP/2
-([RFC 8441](https://www.rfc-editor.org/rfc/rfc8441)) aren't supported.
-
-### Authentication and HTTP middleware
-
-Browsers can't set headers on a WebSocket handshake, so clients send the
-request headers of an RPC in the first message on the WebSocket. HTTP
-middleware only sees the handshake, which carries the browser's cookies but not
-the RPC's request headers. Authenticate WebSocket RPCs in an
-[interceptor](/docs/go/interceptors/) or in the handler.
-
-### Request headers
-
-Since request headers arrive in a message rather than through your proxies,
-the server accepts only the names you list, much like `AllowedHeaders` in a
-[CORS](/docs/cors/) configuration. If a client sends a header that isn't on
-the list, the RPC fails with code `internal`, and the error message names the
-header.
-
-- Names are compared ignoring case, and there are no wildcards.
-- Reserved names, such as `Cookie`, `Host`, `Origin`, `Content-Type`, and any
-  name starting with `Connect-`, `Proxy-`, or `Sec-`, are never accepted, even
-  if you list them.
-- A listed header replaces the handshake header of the same name.
-- The list doesn't apply to the headers of the handshake itself.
-
-Any client can set a header on the list, so don't list a header that a proxy
-sets to convey identity, such as the user header of an authenticating proxy.
-
-### Cross-origin handshakes
-
-[CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the
-user's cookies to the handshake without a preflight. By default, the server
-accepts a handshake only if the host in its `Origin` header matches the host of
-the request, and rejects other handshakes with HTTP status 403. Handshakes
-without an `Origin` header, which don't come from browsers, are always
-accepted. On a TLS connection, the `Origin` must also use `https`.
-
-If your web application is served from a different origin, or a proxy in front
-of the server rewrites `Host`, list the origins to allow with
-`connecthttp.WithWebSocketAllowedOrigins`:
-
-```go
-connecthttp.Mount(mux, server,
-	connecthttp.WithWebSocket(),
-	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
-	connecthttp.WithWebSocketAllowedOrigins("https://app.example.com"),
-)
-```
-
-Each entry is a whole origin, as in CORS, and is compared ignoring case, with
-the scheme and port included. There are no wildcards, and `null` is never
-accepted. Every origin you allow can open streams with the user's cookies.
-
-### Timeouts and limits
-
-- Clients send their deadline in the `connect-timeout-ms` query parameter of
-  the handshake URL, and the server enforces it like any other deadline.
-  To bound WebSocket RPCs on the server, set a deadline on the request context
-  in HTTP middleware. A deadline set in an interceptor doesn't interrupt a
-  blocked `Receive` or `Send`.
-- After the upgrade, the server waits up to 10 seconds for the first message.
-- `http.Server`'s `ReadTimeout` and `WriteTimeout` stop applying once the
-  connection is upgraded, and `http.TimeoutHandler` can't upgrade connections.
-- `connecthttp.WithReadMaxBytes` and `connecthttp.WithSendMaxBytes` apply to
-  the messages of WebSocket RPCs as well.
-- Messages are compressed with the WebSocket `permessage-deflate` extension
-  whenever compressors are configured, which is the default. To turn it off,
-  pass `connecthttp.WithCompressors()` with no arguments.
-- The server sends a ping after 30 seconds without writing, so intermediaries
-  don't close idle connections.
-- The server only answers pings from the client while the handler is receiving.
-  A handler that stops calling `Receive` for longer than the client's idle
-  timeout may lose the connection.
-- `http.Server.Shutdown` doesn't close or wait for WebSocket connections. See
-  the [FAQ](/docs/faq/#should-graceful-shutdown-of-streaming-endpoints-be-manually-handled-in-connect-go)
-  for how to handle graceful shutdown of streams.
-
-### Clients
-
-Go clients can use WebSockets too, which is mostly useful for testing a server.
-Pass the same option to `connecthttp.NewTransport`:
-
-```go
-client := greetv1connect.NewGreetServiceClient(
-	connect.NewClient(
-		connecthttp.NewTransport(
-			http.DefaultClient,
-			"http://localhost:8080",
-			connecthttp.WithWebSocket(),
-		),
-	),
-)
-```
-
-Client-streaming and bidirectional-streaming RPCs on the transport then each
-run over their own WebSocket connection, and unary and server-streaming RPCs
-keep using HTTP. The option has no effect with `connecthttp.WithGRPC()` or
-`connecthttp.WithGRPCWeb()`.
-
-The `Timeout` of an `*http.Client` only bounds the handshake. Use a context
-deadline to bound an RPC. The client doesn't follow redirects on the handshake. Other implementations of `connecthttp.HTTPClient`
-must return the handshake's `101 Switching Protocols` response unchanged, with
-a body that implements `io.ReadWriteCloser`.

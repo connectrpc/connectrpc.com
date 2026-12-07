@@ -21,9 +21,9 @@ Fetch API can't stream a request body in most browsers, so the Connect
 transport runs these RPCs over a
 [WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
 instead, and your server has to accept WebSockets. To enable them on your
-server, see the documentation for [Go](/docs/go/streaming/#websockets),
-[Python](/docs/python/streaming/#websockets), and
-[Rust](/docs/rust/streaming/#websockets).
+server, see the documentation for [Go](/docs/go/deployment/#websockets),
+[Python](/docs/python/deployment/#websockets), and
+[Rust](/docs/rust/deployment/#websockets).
 
 You call every RPC the same way: the transport picks the route from the type of
 the RPC. The gRPC-web transport only supports unary and server-streaming RPCs.
@@ -48,8 +48,8 @@ Client-streaming and bidirectional-streaming RPCs run over a WebSocket, so they
 only work if your server supports WebSockets. Otherwise, they fail with code
 `Unavailable` because the WebSocket can't be opened.
 
-The method on the client takes an async iterable of request messages. An async generator is the simplest
-way to provide one:
+The method on the client takes an async iterable of request messages. An async
+generator is the simplest way to provide one:
 
 ```ts
 async function* sentences() {
@@ -136,16 +136,21 @@ const res = client.converse(sentences(), {
   onHeader: (headers) => console.log(headers),
   onTrailer: (trailers) => console.log(trailers),
 });
+for await (const message of res) {
+  console.log(message.sentence);
+}
 ```
+
+Errors, headers, and trailers surface as you iterate over the responses.
 
 :::caution
 The server must allow each request header by name, much like
 `Access-Control-Allow-Headers` in [CORS](/docs/cors/). The list is empty by
 default, so until you add `Authorization` to the server's allow list, the call
 above fails with code `Internal`, and the error message names the header. See
-the documentation for [Go](/docs/go/streaming/#request-headers),
-[Python](/docs/python/streaming/#request-headers), and
-[Rust](/docs/rust/streaming/#request-headers).
+the documentation for [Go](/docs/go/deployment/#request-headers),
+[Python](/docs/python/deployment/#request-headers), and
+[Rust](/docs/rust/deployment/#request-headers).
 :::
 
 On a regular HTTP request, the browser doesn't let a page set headers such as
@@ -205,9 +210,9 @@ cookies to the handshake without a preflight. Instead, servers check the
 same host as the server. If your web application and your API are served from
 different origins, add the origin of your web application to the server's list
 of allowed origins. See the documentation for
-[Go](/docs/go/streaming/#cross-origin-handshakes),
-[Python](/docs/python/streaming/#cross-origin-handshakes), and
-[Rust](/docs/rust/streaming/#cross-origin-handshakes).
+[Go](/docs/go/deployment/#cross-origin-handshakes),
+[Python](/docs/python/deployment/#cross-origin-handshakes), and
+[Rust](/docs/rust/deployment/#cross-origin-handshakes).
 
 ### Inspecting traffic
 

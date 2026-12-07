@@ -264,90 +264,56 @@ return the start time to compute the RPC's duration.
 Authenticate requests with a metadata interceptor. Metadata interceptors at the front of the
 `interceptors` list run before Connect reads or parses the request message, so rejecting an
 unauthenticated call there costs no decoding work. They also see the request headers of
-[RPCs over WebSockets](/docs/python/streaming/#websockets), which clients send in the first message
+[RPCs over WebSockets](/docs/python/deployment/#websockets), which clients send in the first message
 on the WebSocket, where ASGI middleware can't see them.
 
-The interceptor below checks the `Authorization` header and rejects failures with
-`Code.UNAUTHENTICATED`. It passes the caller's identity to handlers in a
-[`ContextVar`](https://docs.python.org/3/library/contextvars.html), and resets it when the RPC ends.
+The interceptor below rejects requests without an `Acme-Token` header with `Code.UNAUTHENTICATED`:
 
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
     ```python
-    import hmac
-    from contextvars import ContextVar, Token
-
     from connectrpc.code import Code
     from connectrpc.errors import ConnectError
     from connectrpc.request import RequestContext
 
-    current_user: ContextVar[str] = ContextVar("current_user")
-
-
-    def authenticate(authorization: str) -> str | None:
-        # Look the credentials up in your user store. This example accepts one token.
-        if hmac.compare_digest(authorization.encode(), b"Bearer open-sesame"):
-            return "alice"
-        return None
-
 
     class AuthInterceptor:
-        async def on_start(self, ctx: RequestContext) -> Token[str]:
-            user = authenticate(ctx.request_headers().get("authorization", ""))
-            if user is None:
-                raise ConnectError(Code.UNAUTHENTICATED, "invalid credentials")
-            return current_user.set(user)
+        async def on_start(self, ctx: RequestContext) -> None:
+            if not ctx.request_headers.get("acme-token"):
+                raise ConnectError(Code.UNAUTHENTICATED, "no token provided")
 
-        async def on_end(self, token: Token[str], ctx: RequestContext, error: Exception | None) -> None:
-            current_user.reset(token)
+        async def on_end(self, token: None, ctx: RequestContext, error: Exception | None) -> None:
+            pass
     ```
 
   </TabItem>
   <TabItem label="Sync">
 
     ```python
-    import hmac
-    from contextvars import ContextVar, Token
-
     from connectrpc.code import Code
     from connectrpc.errors import ConnectError
     from connectrpc.request import RequestContext
 
-    current_user: ContextVar[str] = ContextVar("current_user")
-
-
-    def authenticate(authorization: str) -> str | None:
-        # Look the credentials up in your user store. This example accepts one token.
-        if hmac.compare_digest(authorization.encode(), b"Bearer open-sesame"):
-            return "alice"
-        return None
-
 
     class AuthInterceptor:
-        def on_start_sync(self, ctx: RequestContext) -> Token[str]:
-            user = authenticate(ctx.request_headers().get("authorization", ""))
-            if user is None:
-                raise ConnectError(Code.UNAUTHENTICATED, "invalid credentials")
-            return current_user.set(user)
+        def on_start_sync(self, ctx: RequestContext) -> None:
+            if not ctx.request_headers.get("acme-token"):
+                raise ConnectError(Code.UNAUTHENTICATED, "no token provided")
 
-        def on_end_sync(self, token: Token[str], ctx: RequestContext, error: Exception | None) -> None:
-            current_user.reset(token)
+        def on_end_sync(self, token: None, ctx: RequestContext, error: Exception | None) -> None:
+            pass
     ```
 
   </TabItem>
 </Tabs>
 
-Put the interceptor first in the list, and read `current_user` in handlers:
+Put the interceptor first in the list:
 
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
     ```python
-    class Greeter:
-        async def greet(self, request: GreetRequest, ctx: RequestContext) -> GreetResponse:
-            return GreetResponse(greeting=f"Hello, {request.name}! You are {current_user.get()}.")
-
     app = GreetServiceASGIApplication(Greeter(), interceptors=[AuthInterceptor()])
     ```
 
@@ -355,10 +321,6 @@ Put the interceptor first in the list, and read `current_user` in handlers:
   <TabItem label="Sync">
 
     ```python
-    class Greeter:
-        def greet(self, request: GreetRequest, ctx: RequestContext) -> GreetResponse:
-            return GreetResponse(greeting=f"Hello, {request.name}! You are {current_user.get()}.")
-
     app = GreetServiceWSGIApplication(Greeter(), interceptors=[AuthInterceptor()])
     ```
 
