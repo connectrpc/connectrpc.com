@@ -196,8 +196,8 @@ server := connect.NewServer()
 greetv1connect.RegisterGreetServiceHandler(server, greeter)
 mux := http.NewServeMux()
 connecthttp.Mount(mux, server,
-    connecthttp.WithWebSocket(),
-    connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
+	connecthttp.WithWebSocket(),
+	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
 )
 ```
 
@@ -251,9 +251,9 @@ of the server rewrites `Host`, list the origins to allow with
 
 ```go
 connecthttp.Mount(mux, server,
-    connecthttp.WithWebSocket(),
-    connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
-    connecthttp.WithWebSocketAllowedOrigins("https://app.example.com"),
+	connecthttp.WithWebSocket(),
+	connecthttp.WithWebSocketAllowedHeaders("Authorization", "X-Acme-Tenant"),
+	connecthttp.WithWebSocketAllowedOrigins("https://app.example.com"),
 )
 ```
 
@@ -292,13 +292,13 @@ Pass the same option to `connecthttp.NewTransport`:
 
 ```go
 client := greetv1connect.NewGreetServiceClient(
-    connect.NewClient(
-        connecthttp.NewTransport(
-            http.DefaultClient,
-            "http://localhost:8080",
-            connecthttp.WithWebSocket(),
-        ),
-    ),
+	connect.NewClient(
+		connecthttp.NewTransport(
+			http.DefaultClient,
+			"http://localhost:8080",
+			connecthttp.WithWebSocket(),
+		),
+	),
 )
 ```
 
