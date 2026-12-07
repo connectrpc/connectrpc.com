@@ -39,6 +39,11 @@ const transport = createConnectTransport({
 });
 ```
 
+The Connect transport runs client-streaming and bidirectional-streaming RPCs
+over a WebSocket, because the fetch API can't stream a request body. Your
+server must support WebSockets for these RPCs. See
+[WebSockets](/docs/web/websockets/) for details.
+
 We generally recommend the JSON format for web browsers, because it makes it
 trivial to follow what exactly is sent over the wire with the browser's network
 inspector.
@@ -77,29 +82,8 @@ const transport = createGrpcWebTransport({
 });
 ```
 
-## WebSockets
-
-The function `createConnectWebSocketTransport()` creates a transport that
-carries RPCs over a WebSocket instead of the fetch API. It supports client
-streaming and bidirectional streaming, which the other two transports can't
-offer in a web browser. Your server must explicitly enable WebSocket support
-to use this transport: see WebSockets for [Go](/docs/go/websockets/),
-[Python](/docs/python/websockets/), and [Rust](/docs/rust/websockets/).
-
-We recommend it only for streaming RPCs that you want to run over a WebSocket.
-For unary RPCs, use a separate client with the [Connect](#connect) transport.
-
-```ts
-import { createConnectWebSocketTransport } from "@connectrpc/connect-web";
-
-const transport = createConnectWebSocketTransport({
-  // WebSockets will connect to <baseUrl>/<package>.<service>/method
-  baseUrl: "https://demo.connectrpc.com",
-});
-```
-
-See [WebSockets](/docs/web/websockets/) for the options and for how it differs
-from the other transports.
+The gRPC-web transport is limited to unary and server-streaming RPCs in web
+browsers.
 
 ## `fetch()`
 
