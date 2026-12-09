@@ -9,8 +9,6 @@ RPCs. This lets browser clients (and non-browser clients on HTTP/1.1-only
 infrastructure) make all four RPC types using the same service definitions,
 codecs, and error model, without introducing a separate user-facing protocol.
 
-Status: **Proposal**, unratified.
-
 ## Why
 
 Connect over HTTP supports unary and server-streaming RPCs in web browsers, but
