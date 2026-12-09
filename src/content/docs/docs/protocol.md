@@ -12,12 +12,14 @@ uses HTTP/1.1), the protocol does _not_ depend on framing details specific to a
 particular HTTP version.
 
 Rules use [ABNF syntax](https://datatracker.ietf.org/doc/html/rfc5234.html),
-but the design goals and summary are approachable for casual readers. The key
-words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD",
-"SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this
-document are to be interpreted as described in [RFC 2119][] and [RFC 8174][]
-when, and only when, they appear in all capitals, as shown here. There are also
-examples of [unary](#unary-examples), [streaming](#streaming-examples), and
+in which quoted strings are case-insensitive unless prefixed with `%s`
+([RFC 7405](https://datatracker.ietf.org/doc/html/rfc7405.html)). The design
+goals and summary are approachable for casual readers. The key words "MUST",
+"MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT",
+"RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to
+be interpreted as described in [RFC 2119][] and [RFC 8174][] when, and only
+when, they appear in all capitals, as shown here. There are also examples of
+[unary](#unary-examples), [streaming](#streaming-examples), and
 [WebSocket streaming](#websocket-examples) RPCs.
 
 ## Design Goals
@@ -141,28 +143,36 @@ both JSON and Protobuf exchanges.
 
 ## Outline
 
-* **Request** &rarr; Unary-Request / Unary-Get-Request / Streaming-Request / WebSocket-Request
-* **[Unary-Request](#unary-request)** &rarr; Unary-Request-Headers Bare-Message
-* **[Unary-Get-Request](#unary-get-request)** &rarr; Unary-Get-Request-Headers
-* **[Streaming-Request](#streaming-request)** &rarr; Streaming-Request-Headers \*Enveloped-Message
-* **[WebSocket-Request](#websocket-request)** &rarr; WebSocket-Handshake-Request Metadata-Message \*Body-Message \[Client-End-Stream\]
+```abnf
+Request  = Unary-Request / Unary-Get-Request / Streaming-Request
+           / WebSocket-Request
+Response = Unary-Response / Streaming-Response / WebSocket-Response
 
-Clients send HTTP requests to servers, or upgrade to a WebSocket for
-client-streaming and bidirectional-streaming RPCs. Unary requests contain
-exactly one message, while streaming requests contain zero or more messages.
+Unary-Request      = Unary-Request-Headers Bare-Message
+Unary-Get-Request  = Unary-Get-Request-Headers
+Streaming-Request  = Streaming-Request-Headers *Enveloped-Message
+WebSocket-Request  = WebSocket-Handshake-Request Metadata-Message
+                     *Body-Message [Client-End-Stream]
+Unary-Response     = Unary-Response-Headers Bare-Message
+Streaming-Response = Streaming-Response-Headers 1*Enveloped-Message
+WebSocket-Response = WebSocket-Handshake-Response Metadata-Message
+                     *Body-Message Server-End-Stream
+```
 
-* **Response** &rarr; Unary-Response / Streaming-Response / WebSocket-Response
-* **[Unary-Response](#unary-response)** &rarr; Unary-Response-Headers Bare-Message
-* **[Streaming-Response](#streaming-response)** &rarr; Streaming-Response-Headers 1\*Enveloped-Message
-* **[WebSocket-Response](#websocket-response)** &rarr; WebSocket-Handshake-Response Metadata-Message \*Body-Message Server-End-Stream
+Clients send HTTP requests to servers, or
+[upgrade to a WebSocket](#websocket-request) for client-streaming and
+bidirectional-streaming RPCs. Unary requests ([POST](#unary-request) or
+[GET](#unary-get-request)) contain exactly one message, while
+[streaming requests](#streaming-request) contain zero or more messages.
 
-Servers return HTTP responses to clients, or complete a WebSocket upgrade and
-stream messages ending with a server end-of-stream message. Unary responses
-contain exactly one message, while streaming responses contain one or more
-messages.
+Servers return HTTP responses to clients, or
+[complete a WebSocket upgrade](#websocket-response) and stream messages ending
+with a server end-of-stream message. A [unary response](#unary-response)
+contains exactly one message, while a [streaming response](#streaming-response)
+contains one or more messages.
 
-The rules in this document use HTTP/2-style notation (for example, ":method
-POST" and ":path /foo/bar" instead of "POST /foo/bar HTTP/1.1"). On the wire,
+The rules in this document use HTTP/2-style notation (for example, `:method POST`
+and `:path /foo/bar` instead of `POST /foo/bar HTTP/1.1`). On the wire,
 Connect implementations MUST represent these semantics appropriately for the
 HTTP version in use.
 
@@ -175,118 +185,134 @@ general-purpose HTTP tools.
 
 ### Unary-Request
 
-* **Unary-Request** &rarr; Unary-Request-Headers Bare-Message
-* **Unary-Request-Headers** &rarr; Unary-Call-Specification \*Leading-Metadata
-* **Unary-Call-Specification** &rarr; Method-Post Path Unary-Content-Type \[Connect-Protocol-Version\] \[Timeout\] \[Content-Encoding\] \[Accept-Encoding\]
-* **Method-Post** &rarr; ":method POST"
-* **Path** &rarr; ":path" "/" [Routing-Prefix "/"] Procedure-Name ; case-sensitive
-* **Routing-Prefix** &rarr; \{_arbitrary prefix_\}
-* **Procedure-Name** &rarr; \{_IDL-specific service &amp; method name_\} ; see [Protocol Buffers](#protobuf)
-* **Message-Codec** &rarr; ("proto" / "json" / \{_custom_\})
-* **Unary-Content-Type** &rarr; "content-type" "application/" Message-Codec
-* **Connect-Protocol-Version** &rarr; "connect-protocol-version" "1"
-* **Timeout** &rarr; "connect-timeout-ms" Timeout-Milliseconds
-* **Timeout-Milliseconds** &rarr; \{_unsigned integer as ASCII string of at most 10 digits_\}
-* **Content-Encoding** &rarr; "content-encoding" Content-Coding
-* **Content-Coding** &rarr; "identity" / "gzip" / "br" / "zstd" / \{_custom_\}
-* **Accept-Encoding** &rarr; "accept-encoding" Content-Coding \*("," [" "] Content-Coding) ; subset of HTTP quality value syntax
-* **Leading-Metadata** &rarr; Custom-Metadata
-* **Custom-Metadata** &rarr; ASCII-Metadata / Binary-Metadata
-* **ASCII-Metadata** &rarr; Header-Name ASCII-Value
-* **Binary-Metadata** &rarr; \{Header-Name "-bin"\} \{base64-encoded value\}
-* **Header-Name** &rarr; 1\*( %x30-39 / %x61-7A / "\_" / "-" / ".") ; 0-9 a-z \_ - .
-* **ASCII-Value** &rarr; 1\*( %x20-%x7E ) ; space &amp; printable ASCII
-* **Bare-Message** &rarr; *\{binary octet\}
+```abnf
+Unary-Request            = Unary-Request-Headers Bare-Message
+Unary-Request-Headers    = Unary-Call-Specification *Leading-Metadata
+Unary-Call-Specification = Method-Post Path Unary-Content-Type
+                           [Connect-Protocol-Version] [Timeout]
+                           [Content-Encoding] [Accept-Encoding]
+Method-Post              = ":method" %s"POST"
+Path                     = ":path" "/" [Routing-Prefix "/"] Procedure-Name
+                           ; case-sensitive
+Routing-Prefix           = <arbitrary prefix>
+Procedure-Name           = <IDL-specific service & method name>
+Message-Codec            = "proto" / "json" / <custom>
+Unary-Content-Type       = "content-type" "application/" Message-Codec
+Connect-Protocol-Version = "connect-protocol-version" "1"
+Timeout                  = "connect-timeout-ms" Timeout-Milliseconds
+Timeout-Milliseconds     = 1*10DIGIT ; unsigned integer
+Content-Encoding         = "content-encoding" Content-Coding
+Content-Coding           = "identity" / "gzip" / "br" / "zstd" / <custom>
+Accept-Encoding          = "accept-encoding" Content-Coding
+                           *("," [" "] Content-Coding)
+                           ; subset of HTTP quality value syntax
+Leading-Metadata         = Custom-Metadata
+Custom-Metadata          = ASCII-Metadata / Binary-Metadata
+ASCII-Metadata           = Header-Name ASCII-Value
+Binary-Metadata          = Header-Name "-bin" <base64-encoded value>
+Header-Name              = 1*(%x30-39 / %x61-7A / "_" / "-" / ".")
+                           ; 0-9 a-z _ - .
+ASCII-Value              = 1*%x20-7E ; space & printable ASCII
+Bare-Message             = *OCTET
+```
 
-**Unary-Request-Headers** are sent as &mdash; and have the same semantics as
+`Unary-Request-Headers` are sent as &mdash; and have the same semantics as
 &mdash; HTTP headers. Servers MAY respond with an error if the client sends too
 many headers.
 
-If the server doesn't support the specified **Message-Codec**, it MUST respond
+`Procedure-Name` depends on the IDL; for Protobuf, see
+[Protocol Buffers](#protobuf).
+
+If the server doesn't support the specified `Message-Codec`, it MUST respond
 with an HTTP status code of 415 Unsupported Media Type.
 
-The **Unary-Content-Type** MAY have parameters appended to it, as
+The `Unary-Content-Type` MAY have parameters appended to it, as
 described in [Section 8.3 of RFC 9110][].
-If the **Unary-Content-Type** is `application/json` and the `charset` parameter
+If the `Unary-Content-Type` is `application/json` and the `charset` parameter
 is specified, the `charset` parameter's value MUST be `utf-8`. A message
 received with any other `charset` value combined with `application/json`
 MUST respond with an HTTP status code of 415 Unsupported Media Type. The
-`charset` parameter is ignored when the **Message-Codec** is not `json`.
-All other **Unary-Content-Type** parameters MUST be ignored.
+`charset` parameter is ignored when the `Message-Codec` is not `json`.
+All other `Unary-Content-Type` parameters MUST be ignored.
 
-The **Connect-Protocol-Version** header distinguishes unary Connect RPC traffic
+The `Connect-Protocol-Version` header distinguishes unary Connect RPC traffic
 from other requests that may use the same Content-Type. (In the future, it may
 also be used to support revisions to this protocol.) Clients, especially
 generated clients, SHOULD send this header. Servers and proxies MAY reject
 traffic without this header with an HTTP status code of 400.
 
-Following standard HTTP semantics, servers MUST assume "identity" if the client
-omits **Content-Encoding**.
+Following standard HTTP semantics, servers MUST assume `identity` if the client
+omits `Content-Encoding`.
 
-If the client omits **Accept-Encoding**, servers MUST assume that the client
-accepts the **Content-Encoding** used for the request if present. Servers MUST
-assume that all clients accept "identity" as their least preferred encoding,
-even when **Accept-Encoding** is omitted. Servers SHOULD treat **Accept-Encoding**
+If the client omits `Accept-Encoding`, servers MUST assume that the client
+accepts the `Content-Encoding` used for the request if present. Servers MUST
+assume that all clients accept `identity` as their least preferred encoding,
+even when `Accept-Encoding` is omitted. Servers SHOULD treat `Accept-Encoding`
 as an ordered list, with the client's most preferred encoding first and least
 preferred encoding last. This is a simplification of standard HTTP semantics
-that excludes quality values. If the client uses an unsupported **Content-Encoding**,
-servers SHOULD return an error with code "unimplemented" and a message listing the
+that excludes quality values. If the client uses an unsupported `Content-Encoding`,
+servers SHOULD return an error with code `unimplemented` and a message listing the
 supported encodings.
 
-If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
+If `Timeout` is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
 MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
-When **Timeout** is present, it MUST be a positive integer or zero.
-It MUST NOT have a leading + or - and it MUST NOT contain a
-decimal point (.). If a timeout of zero is supplied, the handler is not run
+When `Timeout` is present, it MUST be a positive integer or zero.
+It MUST NOT have a leading `+` or `-` and it MUST NOT contain a
+decimal point (`.`). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
-of `504 Gateway Timeout`.
+of 504 Gateway Timeout.
 
 HTTP doesn't allow header values to be arbitrary binary blobs, so Connect
-differentiates between **ASCII-Metadata** and **Binary-Metadata**. Binary
-headers MUST use keys ending in "-bin", and implementations SHOULD emit
+differentiates between `ASCII-Metadata` and `Binary-Metadata`. Binary
+headers MUST use keys ending in `-bin`, and implementations SHOULD emit
 unpadded base64-encoded values. Implementations MUST accept both padded and
 unpadded values. Because binary and non-ASCII headers are relatively uncommon,
 implementations MAY represent HTTP headers using an off-the-shelf type rather
 than reifying these rules in a custom type. Implementations using an
 off-the-shelf type SHOULD prominently document these rules. For both ASCII and
-binary metadata, keys beginning with "connect-" are reserved for use by the
+binary metadata, keys beginning with `connect-` are reserved for use by the
 Connect protocol.
 
-**Bare-Message** is the RPC request payload, serialized using the codec
-indicated by **Unary-Content-Type** and possibly compressed using
-**Content-Encoding**. It's sent on the wire as the HTTP request content (often
+`Bare-Message` is the RPC request payload, serialized using the codec
+indicated by `Unary-Content-Type` and possibly compressed using
+`Content-Encoding`. It's sent on the wire as the HTTP request content (often
 called the body). Servers MUST NOT attempt to decompress zero-length HTTP request
 content.
 
 ### Unary-Get-Request
 
-* **Unary-Get-Request** &rarr; Unary-Get-Request-Headers
-* **Unary-Get-Request-Headers** &rarr; Unary-Get-Call-Specification \*Leading-Metadata
-* **Unary-Get-Call-Specification** &rarr; Method-Get Path "?" Query-Get \[Timeout\] \[Accept-Encoding\]
-* **Method-Get** &rarr; ":method GET"
-* **Query-Get** &rarr; \[Connect-Version-Query\] \[Base64-Query\] \[Compression-Query\] Encoding-Query Message-Query
-* **Message-Query** &rarr; "message=" (*\{percent-encoded octet\})
-* **Base64-Query** &rarr; "&base64=1"
-* **Encoding-Query** &rarr; "&encoding=" Message-Codec
-* **Compression-Query** &rarr; "&compression=" Content-Coding
-* **Connect-Version-Query** &rarr; "&connect=v1"
+```abnf
+Unary-Get-Request            = Unary-Get-Request-Headers
+Unary-Get-Request-Headers    = Unary-Get-Call-Specification *Leading-Metadata
+Unary-Get-Call-Specification = Method-Get Path "?" Query-Get [Timeout]
+                               [Accept-Encoding]
+Method-Get                   = ":method" %s"GET"
+Query-Get                    = [Connect-Version-Query "&"] [Base64-Query "&"]
+                               [Compression-Query "&"] Encoding-Query "&"
+                               Message-Query
+Message-Query                = %s"message=" *<percent-encoded octet>
+Base64-Query                 = %s"base64=1"
+Encoding-Query               = %s"encoding=" Message-Codec
+Compression-Query            = %s"compression=" Content-Coding
+Connect-Version-Query        = %s"connect=v1"
+```
 
-**Unary-Get-Request** is a special variant of the unary request designed to
+`Unary-Get-Request` is a special variant of the unary request designed to
 utilize only ordinary HTTP GET requests, for side-effect-free RPCs such as
 simple queries. These requests do not require any special HTTP headers, and can
 be viewed in a browser tab. They are designed to be easy to make and easy to
 cache in browsers, proxies, and CDNs.
 
-**Unary-Get-Request-Headers** are sent as &mdash; and have the same semantics as
+`Unary-Get-Request-Headers` are sent as &mdash; and have the same semantics as
 &mdash; HTTP headers. Servers MAY respond with an error if the client sends too
 many headers.
 
-**Query-Get** is sent as the query part of the URI for the request. It has the
+`Query-Get` is sent as the query part of the URI for the request. It has the
 same semantics as HTTP URI query parameters. Clients SHOULD order parameters as
-shown in the **Query-Get** rule above to maximize hit rates on shared caches.
+shown in the `Query-Get` rule above to maximize hit rates on shared caches.
 Servers MUST accept query parameters in any order and allow unknown query parameters
 alongside the Connect query parameters. Servers MAY respond with an error if the
 query parameter is too long to fit in a header or results in a path or URL that
@@ -300,9 +326,9 @@ object will encode to the same exact message where possible. This is important
 for the use case of cached HTTP GET requests, where multiple distinct message
 encodings could lead to sub-optimal cache behavior.
 
-**Message-Query** is the RPC request payload, serialized using the codec
-indicated by **Encoding-Query** and possibly compressed using the encoding
-specified in **Compression-Query**. If **Base64-Query** is specified, the raw
+`Message-Query` is the RPC request payload, serialized using the codec
+indicated by `Encoding-Query` and possibly compressed using the encoding
+specified in `Compression-Query`. If `Base64-Query` is specified, the raw
 binary octets will be encoded with the RFC 4648 §5 "URL-safe" base64 data
 encoding, otherwise a text payload can be encoded as UTF-8 using the
 percent-encoding scheme specified in RFC 1738. Optionally, the base64-encoded
@@ -316,41 +342,41 @@ percent-encoded binary data, and servers MAY reject requests with
 percent-encoded binary data. Therefore, requests with any compression other
 than `identity` and any encoding that uses binary data (such as `proto`)
 SHOULD use base64 encoding. Also, note that clients are still REQUIRED to
-explicitly specify **Base64-Query** even when base64 encoding is required.
+explicitly specify `Base64-Query` even when base64 encoding is required.
 
-If **Base64-Query** is present, the value of the parameter SHOULD be one. Other
-values for the "base64" parameter will simply be ignored. Generally, a request
-with a payload that is not base64-encoded shouldn't need a "base64" parameter.
+If `Base64-Query` is present, the value of the parameter SHOULD be one. Other
+values for the `base64` parameter will simply be ignored. Generally, a request
+with a payload that is not base64-encoded shouldn't need a `base64` parameter.
 
-If the server doesn't support the specified **Message-Codec**, it MUST respond
+If the server doesn't support the specified `Message-Codec`, it MUST respond
 with an HTTP status code of 415 Unsupported Media Type.
 
-Servers MUST assume "identity" if the client omits **Compression-Query**. If
-the client omits **Accept-Encoding**, servers MUST assume that the client
-accepts the **Compression-Query** value used for the request. Servers MUST
-assume that all clients accept "identity" as their least preferred encoding.
+Servers MUST assume `identity` if the client omits `Compression-Query`. If
+the client omits `Accept-Encoding`, servers MUST assume that the client
+accepts the `Compression-Query` value used for the request. Servers MUST
+assume that all clients accept `identity` as their least preferred encoding.
 Server implementations MAY choose to accept the full HTTP quality value syntax
-for **Accept-Encoding**, but client implementations MUST restrict themselves to
+for `Accept-Encoding`, but client implementations MUST restrict themselves to
 sending the easy-to-parse subset outlined above. Servers SHOULD treat
-**Accept-Encoding** as an ordered list, with the client's most preferred
+`Accept-Encoding` as an ordered list, with the client's most preferred
 encoding first and least preferred encoding last. If the client uses an
-unsupported **Compression-Query** value, servers SHOULD return an error with
-code "unimplemented" and a message listing the supported encodings.
-Servers MUST NOT attempt to decompress zero-length **Message-Query**.
+unsupported `Compression-Query` value, servers SHOULD return an error with
+code `unimplemented` and a message listing the supported encodings.
+Servers MUST NOT attempt to decompress zero-length `Message-Query`.
 
-If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
+If `Timeout` is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
 MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum. Note that timeouts, if specified, remain
 specified using HTTP headers rather than query parameters.
 
-When **Timeout** is present, it MUST be a positive integer or zero.
-It MUST NOT have a leading + or - and it MUST NOT contain a
-decimal point (.). If a timeout of zero is supplied, the handler is not run
+When `Timeout` is present, it MUST be a positive integer or zero.
+It MUST NOT have a leading `+` or `-` and it MUST NOT contain a
+decimal point (`.`). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned with an HTTP status code
-of `504 Gateway Timeout`.
+of 504 Gateway Timeout.
 
-The **Connect-Version-Query** parameter distinguishes Connect Get requests from
+The `Connect-Version-Query` parameter distinguishes Connect Get requests from
 other HTTP GET requests. (In the future, it may also be used to support
 revisions to this protocol.) Clients, especially generated clients, SHOULD send
 this header. Servers and proxies MAY reject traffic without this parameter with
@@ -358,46 +384,51 @@ an HTTP status code of 400.
 
 ### Unary-Response
 
-* **Unary-Response** &rarr; Unary-Response-Headers Bare-Message
-* **Unary-Response-Headers** &rarr; HTTP-Status Unary-Content-Type \[Content-Encoding\] \[Accept-Encoding\] \*Leading-Metadata \*Prefixed-Trailing-Metadata
-* **HTTP-Status** &rarr; ":status" ("200" / \{_error code translated to HTTP_\})
-* **Prefixed-Trailing-Metadata** &rarr; Prefixed-ASCII-Metadata / Prefixed-Binary-Metadata
-* **Prefixed-ASCII-Metadata** &rarr; Prefixed-Header-Name ASCII-Value
-* **Prefixed-Binary-Metadata** &rarr; \{Prefixed-Header-Name "-bin"\} \{base64-encoded value\}
-* **Prefixed-Header-Name** &rarr; "trailer-" Header-Name
+```abnf
+Unary-Response             = Unary-Response-Headers Bare-Message
+Unary-Response-Headers     = HTTP-Status Unary-Content-Type [Content-Encoding]
+                             [Accept-Encoding] *Leading-Metadata
+                             *Prefixed-Trailing-Metadata
+HTTP-Status                = ":status"
+                             ("200" / <error code translated to HTTP>)
+Prefixed-Trailing-Metadata = Prefixed-ASCII-Metadata / Prefixed-Binary-Metadata
+Prefixed-ASCII-Metadata    = Prefixed-Header-Name ASCII-Value
+Prefixed-Binary-Metadata   = Prefixed-Header-Name "-bin" <base64-encoded value>
+Prefixed-Header-Name       = "trailer-" Header-Name
+```
 
-**Unary-Response-Headers** are sent as &mdash; and have the same semantics as
-&mdash; HTTP headers. This includes **Prefixed-Trailing-Metadata**: though it's
-sent on the wire alongside **Leading-Metadata**, support for trailing metadata
+`Unary-Response-Headers` are sent as &mdash; and have the same semantics as
+&mdash; HTTP headers. This includes `Prefixed-Trailing-Metadata`: though it's
+sent on the wire alongside `Leading-Metadata`, support for trailing metadata
 lets Connect implementations use common interfaces for streaming and unary RPC.
 Implementations MUST transparently prefix trailing metadata keys with
-"trailer-" when writing data to the wire and strip the prefix when reading data
-from the wire. As noted above, **Leading-Metadata** keys beginning with
-"connect-" and **Prefixed-Trailing-Metadata** keys beginning with
-"trailer-connect-" are reserved for use by the Connect protocol.
+`trailer-` when writing data to the wire and strip the prefix when reading data
+from the wire. As noted above, `Leading-Metadata` keys beginning with
+`connect-` and `Prefixed-Trailing-Metadata` keys beginning with
+`trailer-connect-` are reserved for use by the Connect protocol.
 
-If **Content-Encoding** is omitted, clients MUST assume "identity". Servers
-MUST either respond with an error or use a **Content-Encoding** supported by
+If `Content-Encoding` is omitted, clients MUST assume `identity`. Servers
+MUST either respond with an error or use a `Content-Encoding` supported by
 the client.
 
-Successful responses have an **HTTP-Status** of 200. In those cases,
-**Unary-Content-Type** is the same as the request's **Unary-Content-Type**. Any parameters
-appended to the request's **Unary-Content-Type** MAY be included in the response,
-but are not required to be included in the response. **Bare-Message** is the
-RPC response payload, serialized using the codec indicated by **Unary-Content-Type**
-and possibly compressed using **Content-Encoding**. It's sent on the wire as the
+Successful responses have an `HTTP-Status` of 200. In those cases,
+`Unary-Content-Type` is the same as the request's `Unary-Content-Type`. Any parameters
+appended to the request's `Unary-Content-Type` MAY be included in the response,
+but are not required to be included in the response. `Bare-Message` is the
+RPC response payload, serialized using the codec indicated by `Unary-Content-Type`
+and possibly compressed using `Content-Encoding`. It's sent on the wire as the
 HTTP response content (often called the body). Clients MUST NOT attempt to decompress
 zero-length HTTP response content.
 
-Errors are sent with a non-200 **HTTP-Status**. In those cases,
-**Unary-Content-Type** MUST be "application/json". **Bare-Message** is either
-omitted or a JSON-serialized [Error](#error-end-stream), possibly compressed
-using **Content-Encoding** and sent on the wire as the HTTP response content.
+Errors are sent with a non-200 `HTTP-Status`. In those cases,
+`Unary-Content-Type` MUST be `application/json`. `Bare-Message` is either
+omitted or a JSON-serialized [`Error`](#error-end-stream), possibly compressed
+using `Content-Encoding` and sent on the wire as the HTTP response content.
 Clients MUST NOT attempt to decompress zero-length HTTP response content. If
-**Bare-Message** is an Error, **HTTP-Status** SHOULD match Error.code as specified
+`Bare-Message` is an `Error`, `HTTP-Status` SHOULD match `Error.code` as specified
 in [the table below](#error-codes). When reading data from the wire, client
 implementations MUST use the [HTTP-to-Connect mapping](#http-to-error-code) to infer a Connect
-error code if **Bare-Message** is missing or malformed.
+error code if `Bare-Message` is missing or malformed.
 
 ### Examples {#unary-examples}
 
@@ -482,56 +513,64 @@ RPC types may be unavailable.
 
 ### Streaming-Request
 
-* **Streaming-Request** &rarr; Streaming-Request-Headers \*Enveloped-Message
-* **Streaming-Request-Headers** &rarr; Streaming-Call-Specification \*Leading-Metadata
-* **Streaming-Call-Specification** &rarr; Method-Post Path Streaming-Content-Type \[Connect-Protocol-Version\] \[Timeout\] \[Streaming-Content-Encoding\] \[Streaming-Accept-Encoding\]
-* **Streaming-Content-Type** &rarr; "content-type" "application/connect+" Message-Codec
-* **Streaming-Content-Encoding** &rarr; "connect-content-encoding" Content-Coding
-* **Streaming-Accept-Encoding** &rarr; "connect-accept-encoding" Content-Coding \*("," [" "] Content-Coding)
-* **Enveloped-Message** &rarr; Envelope-Flags Message-Length Message
-* **Envelope-Flags** &rarr; %d0-255 ; 8 bitwise flags encoded as 1 byte unsigned integer
-* **Message-Length** &rarr; \{_length of Message_\} ; encoded as 4 byte unsigned integer, big-endian
-* **Message** &rarr; *\{binary octet\}
+```abnf
+Streaming-Request            = Streaming-Request-Headers *Enveloped-Message
+Streaming-Request-Headers    = Streaming-Call-Specification *Leading-Metadata
+Streaming-Call-Specification = Method-Post Path Streaming-Content-Type
+                               [Connect-Protocol-Version] [Timeout]
+                               [Streaming-Content-Encoding]
+                               [Streaming-Accept-Encoding]
+Streaming-Content-Type       = "content-type" "application/connect+"
+                               Message-Codec
+Streaming-Content-Encoding   = "connect-content-encoding" Content-Coding
+Streaming-Accept-Encoding    = "connect-accept-encoding" Content-Coding
+                               *("," [" "] Content-Coding)
+                               ; subset of HTTP quality value syntax
+Enveloped-Message            = Envelope-Flags Message-Length Message
+Envelope-Flags               = OCTET ; 8 bitwise flags
+Message-Length               = 4OCTET ; unsigned big-endian length of Message
+Message                      = *OCTET
+```
 
-If **Streaming-Content-Type** does not begin with "application/connect+",
+If `Streaming-Content-Type` does not begin with `application/connect+`,
 servers SHOULD respond with an HTTP status of 415 Unsupported Media Type. This
 prevents HTTP clients unaware of Connect's semantics from interpreting a
 streaming error response, which uses an HTTP Status of 200 OK, as successful.
 
-The **Streaming-Content-Type** MAY have parameters appended to it, as
+The `Streaming-Content-Type` MAY have parameters appended to it, as
 described in [Section 8.3 of RFC 9110][].
-If the **Streaming-Content-Type** is `application/connect+json` and the `charset` parameter
+If the `Streaming-Content-Type` is `application/connect+json` and the `charset` parameter
 is specified, the `charset` parameter's value MUST be `utf-8`. A message
 received with any other `charset` value combined with `application/connect+json`
 MUST respond with an HTTP status code of 415 Unsupported Media Type. The `charset` parameter
-is ignored when the **Message-Codec** is not `json`. All other **Streaming-Content-Type**
+is ignored when the `Message-Codec` is not `json`. All other `Streaming-Content-Type`
 parameters MUST be ignored.
 
-Servers MUST interpret **Streaming-Content-Encoding** and
-**Streaming-Accept-Encoding** using the same inference and error-reporting
-rules as **Content-Encoding** and **Accept-Encoding**.
+Servers MUST interpret `Streaming-Content-Encoding` and
+`Streaming-Accept-Encoding` using the same inference and error-reporting
+rules as `Content-Encoding` and `Accept-Encoding`.
 
-If **Timeout** is omitted, the server SHOULD assume an infinite timeout. The
+If `Timeout` is omitted, the server SHOULD assume an infinite timeout. The
 protocol accommodates timeouts of more than 100 days. Client implementations
 MAY set a default timeout for all RPCs, and server implementations MAY clamp
 timeouts to an appropriate maximum.
 
-When **Timeout** is present, it MUST be a positive integer or zero.
-It MUST NOT have a leading + or - and it MUST NOT contain a
-decimal point (.). If a timeout of zero is supplied, the handler is not run
+When `Timeout` is present, it MUST be a positive integer or zero.
+It MUST NOT have a leading `+` or `-` and it MUST NOT contain a
+decimal point (`.`). If a timeout of zero is supplied, the handler is not run
 and a `deadline_exceeded` error code is returned.
 
-The HTTP request content is a sequence of zero or more **Enveloped-Message**.
-The first byte is **Envelope-Flags**, a set of 8 bitwise flags.
+The HTTP request content is a sequence of zero or more `Enveloped-Message`.
+The first byte is `Envelope-Flags`, a set of 8 bitwise flags.
 
-* If the least significant bit is 1, the **Message** is compressed using the
-  algorithm specified in **Streaming-Content-Encoding**. If
-  **Streaming-Content-Encoding** is omitted or "identity", this bit MUST be 0.
+* If the least significant bit is 1, the `Message` is compressed using the
+  algorithm specified in `Streaming-Content-Encoding`. If
+  `Streaming-Content-Encoding` is omitted or `identity`, this bit MUST be 0.
   Compression contexts are not maintained over message boundaries.
-* If the next least significant bit is 1, the **Message** is an
-  [EndStreamResponse](#error-end-stream) rather than the response type
+* If the next least significant bit is 1, the `Message` is an
+  [`EndStreamResponse`](#error-end-stream) rather than the response type
   defined in the service's IDL. Response streams MUST set this bit on the final
-  **Enveloped-Message** in the stream, and MUST leave this bit unset on all
+  `Enveloped-Message` in the stream, and MUST leave this bit unset on all
   other messages in the stream. Request streams MUST always leave this bit
   unset. (Note that this is not the same as the gRPC-Web protocol, which uses
   the _most_ significant bit to mark trailers.)
@@ -539,19 +578,23 @@ The first byte is **Envelope-Flags**, a set of 8 bitwise flags.
 
 ### Streaming-Response
 
-* **Streaming-Response** &rarr; Streaming-Response-Headers 1\*Enveloped-Message
-* **Streaming-Response-Headers** &rarr; ":status 200" Streaming-Content-Type \[Streaming-Content-Encoding\] \[Streaming-Accept-Encoding\] \*Leading-Metadata
+```abnf
+Streaming-Response         = Streaming-Response-Headers 1*Enveloped-Message
+Streaming-Response-Headers = ":status" "200" Streaming-Content-Type
+                             [Streaming-Content-Encoding]
+                             [Streaming-Accept-Encoding] *Leading-Metadata
+```
 
 Streaming responses always have an HTTP status of 200 OK. As noted above,
-server implementations MUST send an [EndStreamResponse](#error-end-stream)
-as the final message in the stream, and MUST NOT send an EndStreamResponse
+server implementations MUST send an [`EndStreamResponse`](#error-end-stream)
+as the final message in the stream, and MUST NOT send an `EndStreamResponse`
 earlier in the stream. Any parameters appended to the request's
-**Streaming-Content-Type** MAY be included in the response, but are not
+`Streaming-Content-Type` MAY be included in the response, but are not
 required to be included in the response.
 
 ### Examples {#streaming-examples}
 
-Using HTTP/1.1 notation and putting each **Enveloped-Message** on a separate
+Using HTTP/1.1 notation and putting each `Enveloped-Message` on a separate
 line for readability, a successful client streaming RPC:
 
 ```http
@@ -594,8 +637,8 @@ infrastructure.
 
 WebSocket streaming applies only to client-streaming and bidirectional-streaming
 RPCs. Clients MUST NOT open a WebSocket connection for unary or server-streaming
-RPCs; those RPCs use **Unary-Request**, **Unary-Get-Request**, or
-**Streaming-Request** over HTTP, where they benefit from HTTP/2 and HTTP/3
+RPCs; those RPCs use `Unary-Request`, `Unary-Get-Request`, or
+`Streaming-Request` over HTTP, where they benefit from HTTP/2 and HTTP/3
 multiplexing, caching, and HTTP middleware visibility. Each WebSocket connection
 carries exactly one RPC; a peer MUST NOT begin a second RPC on a connection.
 
@@ -605,27 +648,36 @@ does not support WebSocket streaming does not complete the upgrade; it rejects
 the handshake with an HTTP error status, such as `400 Bad Request` or
 `405 Method Not Allowed`. A server that supports WebSocket streaming MAY
 continue to serve client-streaming and bidirectional-streaming RPCs over HTTP
-(**Streaming-Request**) on the same endpoint.
+(`Streaming-Request`) on the same endpoint.
 
 WebSocket streaming reuses Connect's procedure paths, codecs, error codes, and
-[EndStreamResponse](#error-end-stream) schema. Because WebSocket frames already
+[`EndStreamResponse`](#error-end-stream) schema. Because WebSocket frames already
 delimit messages, lack half-close, and cannot carry custom request headers from
-browsers, WebSocket streaming replaces **Enveloped-Message** with single-byte
+browsers, WebSocket streaming replaces `Enveloped-Message` with single-byte
 message markers and carries application metadata and client end-of-stream
 in-band.
 
 ### WebSocket-Request {#websocket-request}
 
-* **WebSocket-Request** &rarr; WebSocket-Handshake-Request Metadata-Message \*Body-Message \[Client-End-Stream\]
-* **WebSocket-Handshake-Request** &rarr; Method-Get Path \["?" WebSocket-Query\] WebSocket-Upgrade-Headers WebSocket-Protocol-Offer \*Handshake-Header
-* **WebSocket-Query** &rarr; \[Timeout-Query\] ; alongside any other query parameters
-* **Timeout-Query** &rarr; "connect-timeout-ms=" Timeout-Milliseconds
-* **WebSocket-Upgrade-Headers** &rarr; "upgrade" "websocket" "connection" "Upgrade" "sec-websocket-version" "13" "sec-websocket-key" \{_base64-encoded 16-byte nonce_\}
-* **WebSocket-Protocol-Offer** &rarr; "sec-websocket-protocol" WebSocket-Subprotocol \*("," \[" "\] WebSocket-Subprotocol)
-* **WebSocket-Subprotocol** &rarr; "connectrpc.1+" Message-Codec
-* **Handshake-Header** &rarr; \{_HTTP/1.1 request header_\}
+```abnf
+WebSocket-Request           = WebSocket-Handshake-Request Metadata-Message
+                              *Body-Message [Client-End-Stream]
+WebSocket-Handshake-Request = Method-Get Path ["?" WebSocket-Query]
+                              WebSocket-Upgrade-Headers
+                              WebSocket-Protocol-Offer *Handshake-Header
+WebSocket-Query             = [Timeout-Query]
+                              ; alongside any other query parameters
+Timeout-Query               = %s"connect-timeout-ms=" Timeout-Milliseconds
+WebSocket-Upgrade-Headers   = "upgrade" "websocket" "connection" "Upgrade"
+                              "sec-websocket-version" "13" "sec-websocket-key"
+                              <base64-encoded 16-byte nonce>
+WebSocket-Protocol-Offer    = "sec-websocket-protocol" WebSocket-Subprotocol
+                              *("," [" "] WebSocket-Subprotocol)
+WebSocket-Subprotocol       = %s"connectrpc.1+" Message-Codec
+Handshake-Header            = <HTTP/1.1 request header>
+```
 
-**WebSocket-Handshake-Request** MUST be an HTTP/1.1 `GET` request per
+`WebSocket-Handshake-Request` MUST be an HTTP/1.1 `GET` request per
 [RFC 6455][]. This specification does not adopt Extended CONNECT over HTTP/2
 ([RFC 8441][]) or HTTP/3 ([RFC 9220][]). A client whose HTTP stack uses HTTP/2
 MUST ensure the handshake goes over HTTP/1.1. A server supporting WebSocket
@@ -646,7 +698,7 @@ WebSocket handshake; other tokens MAY appear alongside `Upgrade` in the
 these headers MUST be matched case-insensitively (subprotocol tokens are matched
 case-sensitively; see [WebSocket-Response](#websocket-response)). A request
 carrying these upgrade headers MUST NOT be interpreted as a
-**Unary-Get-Request**. A request without these upgrade headers is handled as
+`Unary-Get-Request`. A request without these upgrade headers is handled as
 Connect over HTTP. A server MAY serve both HTTP and WebSocket RPCs on any
 registered Connect endpoint, or a deployment MAY mount WebSocket traffic under a
 routing prefix (for example, `wss://api.example.com/ws/...`).
@@ -657,33 +709,39 @@ request with `426 Upgrade Required` and an `Upgrade: websocket` header
 ([Section 15.5.22 of RFC 9110][]).
 
 Clients form the handshake URI by joining the base URL's path with
-**Procedure-Name** without producing a doubled `/` separator, using the `ws` or
+`Procedure-Name` without producing a doubled `/` separator, using the `ws` or
 `wss` scheme corresponding to `http` or `https`. Query parameters MAY appear in
 any order, and servers MUST ignore unknown query parameters. Clients MUST NOT
 follow HTTP redirects (`3xx`) on the handshake and MUST treat any redirect
 response as a handshake failure.
 
-In **WebSocket-Protocol-Offer**, clients MUST offer one or more
-**WebSocket-Subprotocol** tokens in `Sec-WebSocket-Protocol`, most preferred
+In `WebSocket-Protocol-Offer`, clients MUST offer one or more
+`WebSocket-Subprotocol` tokens in `Sec-WebSocket-Protocol`, most preferred
 first, using standard [Section 4.1 of RFC 6455][] negotiation, and MUST NOT
 offer the same token twice. The codec name after `connectrpc.1+` matches the
-name used in **Streaming-Content-Type**. Custom codec names MUST be lower-case
+name used in `Streaming-Content-Type`. Custom codec names MUST be lower-case
 valid HTTP tokens ([Section 5.6.2 of RFC 9110][]), MUST NOT be `proto` or
-`json`, and MUST define whether **Body-Message** payloads use text or binary
+`json`, and MUST define whether `Body-Message` payloads use text or binary
 WebSocket frames. `Connect-Protocol-Version` is implied by the `connectrpc.1`
 prefix; clients MUST NOT send `Connect-Protocol-Version` or any other
 `Connect-*` header on the handshake.
 
 Browser clients cannot set custom HTTP headers on a WebSocket handshake, so only
-browser- and proxy-generated headers appear in **Handshake-Header**. Standalone
+browser- and proxy-generated headers appear in `Handshake-Header`. Standalone
 clients SHOULD likewise limit handshake HTTP headers to infrastructure headers
-and send application metadata in **Metadata-Message**.
+and send application metadata in `Metadata-Message`.
 
 ### WebSocket-Response {#websocket-response}
 
-* **WebSocket-Response** &rarr; WebSocket-Handshake-Response Metadata-Message \*Body-Message Server-End-Stream
-* **WebSocket-Handshake-Response** &rarr; ":status 101" "upgrade" "websocket" "connection" "Upgrade" "sec-websocket-accept" \{_RFC 6455 accept key_\} WebSocket-Protocol-Selected
-* **WebSocket-Protocol-Selected** &rarr; "sec-websocket-protocol" WebSocket-Subprotocol
+```abnf
+WebSocket-Response           = WebSocket-Handshake-Response
+                               Metadata-Message *Body-Message Server-End-Stream
+WebSocket-Handshake-Response = ":status" "101" "upgrade" "websocket"
+                               "connection" "Upgrade" "sec-websocket-accept"
+                               <RFC 6455 accept key>
+                               WebSocket-Protocol-Selected
+WebSocket-Protocol-Selected  = "sec-websocket-protocol" WebSocket-Subprotocol
+```
 
 A server MUST validate connection-level requirements before completing the
 `101 Switching Protocols` upgrade, and MUST reject connection-level failures
@@ -692,10 +750,10 @@ in-band error). Specifically, an endpoint restricted to HTTP-only MUST respond
 with `400 Bad Request`, a router in front of the Connect handler that does not
 recognize the path responds with `404 Not Found`, and origin and subprotocol
 checks apply as described below. On HTTP handshake rejections, a server MAY
-include a JSON [Error](#error-end-stream) body with
+include a JSON [`Error`](#error-end-stream) body with
 `Content-Type: application/json`.
 
-For **WebSocket-Protocol-Selected**, a server MUST combine repeated
+For `WebSocket-Protocol-Selected`, a server MUST combine repeated
 `Sec-WebSocket-Protocol` request headers per
 [Section 11.3.4 of RFC 6455][], ignore unrecognized tokens, match tokens
 case-sensitively, select the first offered token whose codec it supports, and
@@ -703,7 +761,7 @@ echo exactly that token. If
 `Sec-WebSocket-Protocol` is omitted or offers no token the server supports, the
 server MUST reject the handshake with `400 Bad Request`.
 
-A client MUST encode and decode **Body-Message** payloads with the codec of the
+A client MUST encode and decode `Body-Message` payloads with the codec of the
 echoed token, and MUST verify that the echoed token matches one it offered
 (case-sensitively). If the server echoes an unoffered token or echoes no token,
 the handshake has failed. Some browsers fail the connection before opening
@@ -760,20 +818,29 @@ body. A browser client whose connection fails before opening MUST fail the RPC
 with `unavailable`, and the error message SHOULD note that the reason is not
 available to the client. A non-browser client receiving any response other than
 `101 Switching Protocols` MUST fail the RPC: if the response body is a Connect
-[Error](#error-end-stream), the client MUST report its code, message, and
+[`Error`](#error-end-stream), the client MUST report its code, message, and
 details; otherwise the client MUST infer the code from the HTTP status using
 [HTTP to Error Code](#http-to-error-code).
 
 ### WebSocket-Message {#websocket-message}
 
-* **WebSocket-Message** &rarr; Metadata-Message / Body-Message / Client-End-Stream / Server-End-Stream
-* **Metadata-Message** &rarr; %x4D Metadata-JSON ; "M" followed by JSON array of metadata entries
-* **Body-Message** &rarr; %x42 Message ; "B" followed by codec-encoded RPC message
-* **Client-End-Stream** &rarr; %x43 ; "C" with no payload (client to server only)
-* **Server-End-Stream** &rarr; %x53 End-Stream-JSON ; "S" followed by EndStreamResponse JSON object (server to client only)
-* **End-Stream-JSON** &rarr; \{_JSON-serialized EndStreamResponse_\} ; see [Error and EndStreamResponse](#error-end-stream)
+```abnf
+WebSocket-Message = Metadata-Message / Body-Message / Client-End-Stream
+                    / Server-End-Stream
+Metadata-Message  = %x4D Metadata-JSON
+                    ; "M" followed by JSON array of metadata entries
+Body-Message      = %x42 Message ; "B" followed by codec-encoded RPC message
+Client-End-Stream = %x43 ; "C" with no payload (client to server only)
+Server-End-Stream = %x53 End-Stream-JSON
+                    ; "S" followed by EndStreamResponse JSON object
+                    ; (server to client only)
+End-Stream-JSON   = <JSON-serialized EndStreamResponse>
+```
 
-Every **WebSocket-Message** MUST contain exactly one single-byte marker followed
+`End-Stream-JSON` is described in
+[Error and EndStreamResponse](#error-end-stream).
+
+Every `WebSocket-Message` MUST contain exactly one single-byte marker followed
 immediately by its payload, with nothing in between:
 
 | Marker | Name | Direction | Frame Type | Payload |
@@ -876,7 +943,7 @@ One exception applies to the error code: a `B` payload that fails codec decoding
 is a protocol error, but is reported with code `invalid_argument` (matching
 Connect over HTTP) while still closing with `1002` (server) or `3102` (client).
 Malformed or invalid `M` or `S` payloads (including JSON that does not conform
-to [EndStreamResponse](#error-end-stream)) are reported as `internal`.
+to [`EndStreamResponse`](#error-end-stream)) are reported as `internal`.
 
 Two conditions end the stream without sending `S`: invalid UTF-8 in a text
 message (`1007`) and a message exceeding the receiver's size limit (`1009`,
@@ -884,14 +951,22 @@ where a server `S` is OPTIONAL).
 
 ### WebSocket-Metadata {#websocket-metadata}
 
-* **Metadata-JSON** &rarr; "[" \[Metadata-Entry \*("," Metadata-Entry)\] "]" ; JSON array (whitespace allowed per RFC 8259)
-* **Metadata-Entry** &rarr; "[" Metadata-Key-String "," Metadata-Value-String \*("," Metadata-Value-String) "]"
-* **Metadata-Key-String** &rarr; \{_JSON string whose decoded value matches WS-Metadata-Key_\}
-* **Metadata-Value-String** &rarr; \{_JSON string whose decoded value matches WS-Metadata-Value_\}
-* **WS-Metadata-Key** &rarr; 1\*( %x21 / %x23-27 / %x2A-2B / %x2D-2E / %x30-39 / %x5E-7A / %x7C / %x7E ) ; lower-case RFC 9110 token
-* **WS-Metadata-Value** &rarr; \*( %x09 / %x20-7E ) ; HTAB, space, and visible ASCII (or base64 when key ends in "-bin")
+```abnf
+Metadata-JSON         = "[" [Metadata-Entry *("," Metadata-Entry)] "]"
+                        ; JSON array (whitespace allowed per RFC 8259)
+Metadata-Entry        = "[" Metadata-Key-String "," Metadata-Value-String
+                        *("," Metadata-Value-String) "]"
+Metadata-Key-String   = <JSON string matching WS-Metadata-Key when decoded>
+Metadata-Value-String = <JSON string matching WS-Metadata-Value when decoded>
+WS-Metadata-Key       = 1*(%x21 / %x23-27 / %x2A-2B / %x2D-2E / %x30-39
+                        / %x5E-7A / %x7C / %x7E)
+                        ; lower-case RFC 9110 token
+WS-Metadata-Value     = *(%x09 / %x20-7E)
+                        ; HTAB, space, and visible ASCII
+                        ; (or base64 when key ends in "-bin")
+```
 
-**Metadata-JSON** (in either direction) MUST be a JSON array of entries, where
+`Metadata-JSON` (in either direction) MUST be a JSON array of entries, where
 each entry is a JSON array of at least two JSON strings: the key followed by one
 or more values (for example,
 `[["acme-tenant", "tenant-42"], ["x-custom", "foo", "bar"]]`). Empty metadata
@@ -905,16 +980,16 @@ value joined with `, `, and a receiver MAY combine them. Applications SHOULD
 avoid commas inside multi-valued metadata, though values always interpreted as a
 single value (such as dates) are unaffected.
 
-Keys MUST match **WS-Metadata-Key** (valid lower-case HTTP field names per
+Keys MUST match `WS-Metadata-Key` (valid lower-case HTTP field names per
 [Section 5.6.2 of RFC 9110][]); upper-case characters (`A`&ndash;`Z`) or invalid
 characters are protocol errors. A key MUST NOT appear in more than one entry in
 an `M` message (with no `Set-Cookie` exception); all values for a key belong in
 its single entry, and duplicate keys are protocol errors.
 
-Values for keys not ending in `-bin` MUST match **WS-Metadata-Value**: visible
+Values for keys not ending in `-bin` MUST match `WS-Metadata-Value`: visible
 ASCII (`0x21`&ndash;`0x7E`), space (`0x20`), and horizontal tab (`0x09`), per
 [Section 5.5 of RFC 9110][] excluding `obs-text` (`0x80`&ndash;`0xFF`). Unlike
-Connect over HTTP's **ASCII-Value**, values in `M` MAY contain horizontal tab
+Connect over HTTP's `ASCII-Value`, values in `M` MAY contain horizontal tab
 and MAY be empty (`""`, for example `["acme-tenant", ""]`). Senders SHOULD NOT
 include leading or trailing space or horizontal tab; receivers MUST trim leading
 and trailing space and horizontal tab before delivering values, preserving
@@ -935,7 +1010,7 @@ handshake HTTP request headers &mdash; lower-casing header names and excluding
 `Connection`, `Upgrade`, every header beginning with `Sec-WebSocket-`, and every
 header beginning with `Connect-` &mdash; and then applying the client's `M`
 message before dispatching the RPC. Because `Connect-*` headers are excluded
-from the handshake, deadlines travel only via **Timeout-Query** in the query
+from the handshake, deadlines travel only via `Timeout-Query` in the query
 string.
 
 A server accepts a key in a client's `M` message only if it is not a reserved
@@ -1021,7 +1096,7 @@ return end-of-stream, PING frames are still answered, any data message is a
 protocol error, and connection closure surfaces as cancellation.
 
 A server MUST end its response stream with exactly one `S` message (never more
-than one), carrying a JSON [EndStreamResponse](#error-end-stream) in a text
+than one), carrying a JSON [`EndStreamResponse`](#error-end-stream) in a text
 frame (smallest valid payload is `{}`). After sending `S`, the server SHOULD
 send a Close frame with the code assigned in
 [Connection Closure](#websocket-closure) and drain before closing.
@@ -1033,7 +1108,7 @@ without `S` MUST treat the RPC as failed.
 
 ### Deadlines and Keepalive {#websocket-deadlines-keepalive}
 
-A client MAY express a deadline using the OPTIONAL **Timeout-Query**
+A client MAY express a deadline using the OPTIONAL `Timeout-Query`
 (`connect-timeout-ms`) query parameter on the handshake URI, whose value is in
 milliseconds and MUST be `0` or a positive integer of at most 10 ASCII digits. A
 server MUST reject each of the following as `invalid_argument` in-band without
@@ -1078,7 +1153,7 @@ liveness and is independent of the RPC deadline.
 
 Compression is performed only at the WebSocket layer using `permessage-deflate`
 ([RFC 7692][]); there is no message-level compression or
-**Streaming-Content-Encoding**.
+`Streaming-Content-Encoding`.
 
 A server MUST require `no_context_takeover` in both directions
 (`client_no_context_takeover` and `server_no_context_takeover`), imposing them
@@ -1268,7 +1343,7 @@ gRPC. Only the codes below are valid &mdash; there are no user-defined codes.
 | `not_found` | 404 Not Found | User requested a resource (for example, a file or directory) that can't be found. |
 | `already_exists` | 409 Conflict | Caller attempted to create a resource that already exists. |
 | `permission_denied` | 403 Forbidden | Caller isn't authorized to perform the operation. |
-| `resource_exhausted` | 429 Too Many Requests | Operation can't be completed because some resource is exhausted. Use unavailable if the server is temporarily overloaded and the caller should retry later. |
+| `resource_exhausted` | 429 Too Many Requests | Operation can't be completed because some resource is exhausted. Use `unavailable` if the server is temporarily overloaded and the caller should retry later. |
 | `failed_precondition` | 400 Bad Request | Operation can't be completed because the system isn't in the required state. |
 | `aborted` | 409 Conflict | The operation was aborted, often because of concurrency issues like a database transaction abort. |
 | `out_of_range` | 400 Bad Request | The operation was attempted past the valid range. |
@@ -1308,7 +1383,7 @@ If clients receive a response with non-200 HTTP status codes and no explicit
 Connect error code, they SHOULD infer a Connect code using the following table.
 This mapping is a superset of gRPC's: in all cases where gRPC maps an HTTP
 status code to a specific gRPC status code (that is, something other than
-unknown or internal), Connect maps to the semantically-equivalent error code.
+`unknown` or `internal`), Connect maps to the semantically-equivalent error code.
 
 #### HTTP to Error Code {#http-to-error-code}
 
@@ -1343,13 +1418,13 @@ simplest form of `Error` contains just a code:
 ```
 
 Details are an optional mechanism for servers to attach strongly-typed messages
-to errors. Each detail is an object with "type" and "value" properties and any
-number of other properties. The "type" field contains the fully-qualified
-Protobuf message name as a UTF-8 string, and the "value" field contains
+to errors. Each detail is an object with `type` and `value` properties and any
+number of other properties. The `type` field contains the fully-qualified
+Protobuf message name as a UTF-8 string, and the `value` field contains
 unpadded, base64-encoded binary Protobuf data. For readability on the wire,
 server implementations MAY also serialize the detail to JSON and include the
-resulting value under the "debug" key. Clients MUST NOT depend on data in the
-"debug" key when deserializing details.
+resulting value under the `debug` key. Clients MUST NOT depend on data in the
+`debug` key when deserializing details.
 
 ```json
 {
@@ -1365,11 +1440,11 @@ resulting value under the "debug" key. Clients MUST NOT depend on data in the
 }
 ```
 
-An `EndStreamMessage` is the final message in streaming response. It conveys
+An `EndStreamResponse` is the final message in a streaming response. It conveys
 whether or not the RPC succeeded and any trailing metadata. Trailing metadata
-is modeled as an object: keys follow **Header-Name**, and values are arrays of
-UTF-8 strings. Each string is either an **ASCII-Value** or a base64-encoded
-binary value. Keys beginning with "connect-" are reserved for use by the
+is modeled as an object: keys follow `Header-Name`, and values are arrays of
+UTF-8 strings. Each string is either an `ASCII-Value` or a base64-encoded
+binary value. Keys beginning with `connect-` are reserved for use by the
 Connect protocol. Semantically, trailing metadata SHOULD be treated as HTTP
 headers: keys are case-insensitive, values for the same key can be joined with
 commas, and so on. (In practice, Connect implementations typically deserialize
@@ -1386,24 +1461,25 @@ trailing metadata into the same data structure used for HTTP headers.)
 }
 ```
 
-Failed RPCs MUST provide an `Error` in the "error" property, and successful
+Failed RPCs MUST provide an `Error` in the `error` property, and successful
 RPCs MUST omit the property. `{"error": null}`, `{"error": {}}`, and
-`{"error": {"code": null}}` are invalid. The "metadata" property is OPTIONAL.
+`{"error": {"code": null}}` are invalid. The `metadata` property is OPTIONAL.
 After a successful RPC, `EndStreamResponse` can be as simple as `{}`.
 
 ## Protocol Buffers {#protobuf}
 
 When used with Protocol Buffer IDL,
 
-* **Procedure-Name** &rarr; ?( \{_proto package name_\} "." ) \{_service name_\} "/" \{_method name_\}
-* **Unary-Content-Type** &rarr; "content-type application/" ("proto" / "json")
-* **Streaming-Content-Type** &rarr; "content-type application/connect+" ("proto" / "json")
-* **WebSocket-Subprotocol** &rarr; "connectrpc.1+" ("proto" / "json")
+```abnf
+Procedure-Name = [<proto package name> "."]
+                 <service name> "/" <method name>
+Message-Codec  = "proto" / "json"
+```
 
-Choose the "proto" content types and subprotocol for binary serialization and
-the "json" types and subprotocol to use the canonical JSON mapping. For
-WebSocket streaming, **Body-Message** uses binary frames for "proto" and text
-frames for "json".
+Choose the `proto` content types and subprotocol for binary serialization and
+the `json` types and subprotocol to use the canonical JSON mapping. For
+WebSocket streaming, `Body-Message` uses binary frames for `proto` and text
+frames for `json`.
 
 Protocol Buffers support unary RPCs and all three types of streaming.
 
