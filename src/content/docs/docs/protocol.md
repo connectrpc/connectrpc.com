@@ -421,10 +421,10 @@ zero-length HTTP response content.
 
 Errors are sent with a non-200 `HTTP-Status`. In those cases,
 `Unary-Content-Type` MUST be `application/json`. `Bare-Message` is either
-omitted or a JSON-serialized [Error](#error-end-stream), possibly compressed
+omitted or a JSON-serialized [`Error`](#error-end-stream), possibly compressed
 using `Content-Encoding` and sent on the wire as the HTTP response content.
 Clients MUST NOT attempt to decompress zero-length HTTP response content. If
-`Bare-Message` is an Error, `HTTP-Status` SHOULD match Error.code as specified
+`Bare-Message` is an `Error`, `HTTP-Status` SHOULD match `Error.code` as specified
 in [the table below](#error-codes). When reading data from the wire, client
 implementations MUST use the [HTTP-to-Connect mapping](#http-to-error-code) to infer a Connect
 error code if `Bare-Message` is missing or malformed.
@@ -567,7 +567,7 @@ The first byte is `Envelope-Flags`, a set of 8 bitwise flags.
   `Streaming-Content-Encoding` is omitted or `identity`, this bit MUST be 0.
   Compression contexts are not maintained over message boundaries.
 * If the next least significant bit is 1, the `Message` is an
-  [EndStreamResponse](#error-end-stream) rather than the response type
+  [`EndStreamResponse`](#error-end-stream) rather than the response type
   defined in the service's IDL. Response streams MUST set this bit on the final
   `Enveloped-Message` in the stream, and MUST leave this bit unset on all
   other messages in the stream. Request streams MUST always leave this bit
@@ -585,8 +585,8 @@ Streaming-Response-Headers = ":status" "200" Streaming-Content-Type
 ```
 
 Streaming responses always have an HTTP status of 200 OK. As noted above,
-server implementations MUST send an [EndStreamResponse](#error-end-stream)
-as the final message in the stream, and MUST NOT send an EndStreamResponse
+server implementations MUST send an [`EndStreamResponse`](#error-end-stream)
+as the final message in the stream, and MUST NOT send an `EndStreamResponse`
 earlier in the stream. Any parameters appended to the request's
 `Streaming-Content-Type` MAY be included in the response, but are not
 required to be included in the response.
@@ -650,7 +650,7 @@ continue to serve client-streaming and bidirectional-streaming RPCs over HTTP
 (`Streaming-Request`) on the same endpoint.
 
 WebSocket streaming reuses Connect's procedure paths, codecs, error codes, and
-[EndStreamResponse](#error-end-stream) schema. Because WebSocket frames already
+[`EndStreamResponse`](#error-end-stream) schema. Because WebSocket frames already
 delimit messages, lack half-close, and cannot carry custom request headers from
 browsers, WebSocket streaming replaces `Enveloped-Message` with single-byte
 message markers and carries application metadata and client end-of-stream
@@ -749,7 +749,7 @@ in-band error). Specifically, an endpoint restricted to HTTP-only MUST respond
 with `400 Bad Request`, a router in front of the Connect handler that does not
 recognize the path responds with `404 Not Found`, and origin and subprotocol
 checks apply as described below. On HTTP handshake rejections, a server MAY
-include a JSON [Error](#error-end-stream) body with
+include a JSON [`Error`](#error-end-stream) body with
 `Content-Type: application/json`.
 
 For `WebSocket-Protocol-Selected`, a server MUST combine repeated
@@ -817,7 +817,7 @@ body. A browser client whose connection fails before opening MUST fail the RPC
 with `unavailable`, and the error message SHOULD note that the reason is not
 available to the client. A non-browser client receiving any response other than
 `101 Switching Protocols` MUST fail the RPC: if the response body is a Connect
-[Error](#error-end-stream), the client MUST report its code, message, and
+[`Error`](#error-end-stream), the client MUST report its code, message, and
 details; otherwise the client MUST infer the code from the HTTP status using
 [HTTP to Error Code](#http-to-error-code).
 
@@ -942,7 +942,7 @@ One exception applies to the error code: a `B` payload that fails codec decoding
 is a protocol error, but is reported with code `invalid_argument` (matching
 Connect over HTTP) while still closing with `1002` (server) or `3102` (client).
 Malformed or invalid `M` or `S` payloads (including JSON that does not conform
-to [EndStreamResponse](#error-end-stream)) are reported as `internal`.
+to [`EndStreamResponse`](#error-end-stream)) are reported as `internal`.
 
 Two conditions end the stream without sending `S`: invalid UTF-8 in a text
 message (`1007`) and a message exceeding the receiver's size limit (`1009`,
@@ -1095,7 +1095,7 @@ return end-of-stream, PING frames are still answered, any data message is a
 protocol error, and connection closure surfaces as cancellation.
 
 A server MUST end its response stream with exactly one `S` message (never more
-than one), carrying a JSON [EndStreamResponse](#error-end-stream) in a text
+than one), carrying a JSON [`EndStreamResponse`](#error-end-stream) in a text
 frame (smallest valid payload is `{}`). After sending `S`, the server SHOULD
 send a Close frame with the code assigned in
 [Connection Closure](#websocket-closure) and drain before closing.
@@ -1439,7 +1439,7 @@ resulting value under the `debug` key. Clients MUST NOT depend on data in the
 }
 ```
 
-An `EndStreamMessage` is the final message in streaming response. It conveys
+An `EndStreamResponse` is the final message in a streaming response. It conveys
 whether or not the RPC succeeded and any trailing metadata. Trailing metadata
 is modeled as an object: keys follow `Header-Name`, and values are arrays of
 UTF-8 strings. Each string is either an `ASCII-Value` or a base64-encoded
