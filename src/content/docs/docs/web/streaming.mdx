@@ -1,0 +1,243 @@
+---
+title: Streaming
+description: "Call server-streaming, client-streaming, and bidirectional-streaming RPCs from the browser with connect-web."
+---
+
+Connect for Web supports all three types of streaming RPCs with the same client
+and transport as unary RPCs:
+
+- In _server streaming_, the client sends one message, and the server responds
+  with a stream of messages.
+- In _client streaming_, the client sends a stream of messages, and the server
+  responds with one message.
+- In _bidirectional streaming_, both sides send a stream of messages, in any
+  order.
+
+Server streaming works out of the box. Like unary RPCs, server-streaming RPCs
+run over the Fetch API, and any Connect server supports them.
+
+Client streaming and bidirectional streaming need support from your server. The
+Fetch API can't stream a request body in most browsers, so the Connect
+transport runs these RPCs over a
+[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
+instead, and your server has to accept WebSockets. To enable them on your
+server, see the documentation for [Go](/docs/go/deployment/#websockets),
+[Python](/docs/python/deployment/#websockets), and
+[Rust](/docs/rust/deployment/#websockets).
+
+You call every RPC the same way: the transport picks the route from the type of
+the RPC. The gRPC-web transport only supports unary and server-streaming RPCs.
+
+## Server streaming
+
+For server-streaming RPCs, the method on the client returns an async iterable
+of response messages:
+
+```ts
+for await (const res of client.introduce({ name: "Joseph" })) {
+  console.log(res.sentence);
+}
+```
+
+The callback client takes a function that is called for every response
+message instead. See [Using clients](/docs/web/using-clients/#callbacks).
+
+## Client and bidirectional streaming
+
+Client-streaming and bidirectional-streaming RPCs run over a WebSocket, so they
+only work if your server supports WebSockets. Otherwise, they fail with code
+`Unavailable` because the WebSocket can't be opened.
+
+The method on the client takes an async iterable of request messages. An async
+generator is the simplest way to provide one:
+
+```ts
+async function* sentences() {
+  yield { sentence: "Hello" };
+  yield { sentence: "I feel happy." };
+}
+
+for await (const res of client.converse(sentences())) {
+  console.log(res.sentence);
+}
+```
+
+When the iterable finishes, the client tells the server that it has finished
+sending, and the server can still send responses. If the server ends the RPC
+first, the client stops reading from the iterable.
+
+In an interactive application, requests usually come from user input rather than
+a fixed sequence. `createWritableIterable()` gives you an iterable that you can
+write to from event handlers:
+
+```ts
+import { createWritableIterable } from "@connectrpc/connect/protocol";
+
+const requests = createWritableIterable<{ sentence: string }>();
+
+sendButton.onclick = () => {
+  void requests.write({ sentence: input.value });
+};
+doneButton.onclick = () => requests.close();
+
+for await (const res of client.converse(requests)) {
+  console.log(res.sentence);
+}
+```
+
+The callback client doesn't support client-streaming and bidirectional-streaming
+RPCs.
+
+## How client and bidirectional streaming work
+
+The rest of this page covers the differences you may notice because
+client-streaming and bidirectional-streaming RPCs run over a WebSocket.
+
+### Connections
+
+The transport connects to the same URL as for HTTP, with the `http` or `https`
+scheme of the base URL replaced by `ws` or `wss`. With a base URL of
+`https://example.com/api`, it connects to
+`wss://example.com/api/connectrpc.eliza.v1.ElizaService/Converse`. A relative
+base URL such as `"/"` resolves against the page, the same way as with the
+Fetch API. The base URL must use `http` or `https`.
+
+Every RPC opens its own WebSocket connection and closes it when the RPC ends.
+RPCs aren't multiplexed over a shared connection.
+
+The [transport options](/docs/web/choosing-a-protocol/#connect) apply, except
+for `fetch` and `useHttpGet`. With `useBinaryFormat`, messages on the WebSocket
+use the binary format as well. Interceptors see the RPC as a `GET` request to
+the `ws` or `wss` URL. The transport sends the request headers when the
+interceptor calls `next()`, so changes to them after that have no effect.
+
+### Headers and trailers
+
+The API for [headers and trailers](/docs/web/headers-and-trailers/) is the same
+as for other RPCs, but the headers aren't HTTP headers. Browsers don't allow
+setting custom headers on a WebSocket handshake, so the transport sends your
+request headers in the first message on the WebSocket, and the server sends its
+response headers the same way. Only your Connect service sees them. Load
+balancers, gateways, and HTTP middleware see only the handshake, which carries
+the browser's cookies but none of the headers you set.
+
+:::caution
+A gateway that authenticates with a session cookie works as usual, but one that
+checks a header such as `Authorization` won't find it on the handshake and will
+reject the connection.
+:::
+
+You set request headers in the call options, and read response headers and
+trailers with `onHeader` and `onTrailer`:
+
+```ts
+const res = client.converse(sentences(), {
+  headers: { Authorization: "Bearer AbCdEf123456" },
+  onHeader: (headers) => console.log(headers),
+  onTrailer: (trailers) => console.log(trailers),
+});
+for await (const message of res) {
+  console.log(message.sentence);
+}
+```
+
+Errors, headers, and trailers surface as you iterate over the responses.
+
+:::caution
+The server must allow each request header by name, much like
+`Access-Control-Allow-Headers` in [CORS](/docs/cors/). The list is empty by
+default, so until you add `Authorization` to the server's allow list, the call
+above fails with code `Internal`, and the error message names the header. See
+the documentation for [Go](/docs/go/deployment/#request-headers),
+[Python](/docs/python/deployment/#request-headers), and
+[Rust](/docs/rust/deployment/#request-headers).
+:::
+
+On a regular HTTP request, the browser doesn't let a page set headers such as
+`Cookie` or `Host`. Headers in the first message skip that check, so the
+transport applies it instead: it blocks headers that only the browser or the
+protocol should set. If a call includes one, it fails with code `Internal`
+before opening the WebSocket. Blocked headers include `Cookie`, `Host`,
+`Origin`, `Content-Type`, and `Content-Encoding`, and any header starting with
+`Connect-`, `Proxy-`, or `Sec-`. Header values must be ASCII.
+
+### Cancellation and timeouts
+
+You cancel calls and set timeouts as described in [Cancellation and
+timeouts](/docs/web/cancellation-and-timeouts/). If the `AbortSignal` in the
+call options triggers, the transport closes the WebSocket and the call fails
+with a `ConnectError` with code `Canceled`.
+
+A timeout is sent to the server in the `connect-timeout-ms` query parameter of
+the handshake URL, because the transport can't set a header there. Both the
+client and the server enforce it.
+
+:::note
+A server can limit how long a WebSocket RPC may run, whether or not the client
+sets a timeout. For example, Connect for Rust ends WebSocket RPCs after one hour
+by default. Proxies and load balancers often close long-lived connections as
+well. If you keep streams open for a long time, make sure your application can
+reconnect.
+:::
+
+### Errors
+
+Errors from the server appear as a [ConnectError](/docs/web/errors/) with the
+code, message, and details that it sent. Errors that don't come from your
+service are reported with these codes:
+
+| Situation | Code |
+|---|---|
+| The WebSocket couldn't be opened | `Unavailable` |
+| The connection closed before the RPC finished | `Unavailable` |
+| The timeout expired | `DeadlineExceeded` |
+| A message exceeded the server's size limit | `ResourceExhausted` |
+| A request header is reserved or isn't ASCII | `Internal` |
+| A request header isn't on the server's allow list | `Internal` |
+| A response message can't be parsed | `InvalidArgument` |
+| A client-streaming RPC returned more than one response | `Unimplemented` |
+| The server's response doesn't otherwise follow the protocol | `Internal` |
+
+Browsers don't tell scripts why a WebSocket couldn't be opened, so the error for
+a rejected handshake is the same as for an unreachable server. Check the
+browser's console and network inspector for the reason.
+
+### Cross-origin requests
+
+[CORS](/docs/cors/) doesn't apply to WebSockets, and browsers attach the user's
+cookies to the handshake without a preflight. Instead, servers check the
+`Origin` header of the handshake, and by default only accept handshakes from the
+same host as the server. If your web application and your API are served from
+different origins, add the origin of your web application to the server's list
+of allowed origins. See the documentation for
+[Go](/docs/go/deployment/#cross-origin-handshakes),
+[Python](/docs/python/deployment/#cross-origin-handshakes), and
+[Rust](/docs/rust/deployment/#cross-origin-handshakes).
+
+### Inspecting traffic
+
+With the JSON format, the messages on the WebSocket are readable in the
+browser's network inspector. Every message starts with a one-letter marker for
+the message type:
+
+| Marker | Meaning |
+|---|---|
+| `M` | Request/response headers, as a list of `["name", "value"]` pairs |
+| `B` | Request/response message |
+| `C` | The client is done sending |
+| `S` | The end of the RPC, containing trailers and the error, if any |
+
+As an example, a conversation with ELIZA looks like this, with messages from the
+client marked with ↑ and messages from the server marked with ↓:
+
+```text
+↑ M[]
+↓ M[]
+↑ B{"sentence":"Hello"}
+↓ B{"sentence":"You said Hello"}
+↑ C
+↓ S{}
+```
+
+See [WebSocket streaming](/docs/protocol/#websocket-streaming) in the protocol
+reference for the details.

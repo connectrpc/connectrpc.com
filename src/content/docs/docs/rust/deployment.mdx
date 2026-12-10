@@ -167,6 +167,135 @@ and response headers in the exposed headers. If your application uses trailers,
 they will be sent as header fields with a `Trailer-` prefix for unary Connect
 RPCs.
 
+## WebSockets
+
+Web browsers can't stream a request body with the fetch API, so
+[Connect for Web](/docs/web/streaming/) makes client-streaming and
+bidirectional-streaming calls over a WebSocket, with one connection per RPC.
+Servers have to enable this. Support is behind the `websocket` feature of the
+`connectrpc` crate:
+
+```bash
+cargo add connectrpc --features server,websocket
+```
+
+Pass a `WebSocketConfig` to `with_websocket` on the built-in `Server`, or on a
+`ConnectRpcService` if you host the service yourself. List the request headers
+your clients send with `with_allowed_headers`:
+
+```rust
+use connectrpc::Server;
+use connectrpc::websocket::WebSocketConfig;
+
+let config = WebSocketConfig::new()
+    .with_allowed_headers(["authorization", "x-acme-tenant"]);
+
+Server::new(router)
+    .with_websocket(config)
+    .serve("127.0.0.1:8080".parse()?)
+    .await?;
+```
+
+Client-streaming and bidirectional-streaming procedures then accept a
+WebSocket upgrade on their usual path, alongside Connect over HTTP. Clients
+that don't upgrade are unaffected. A WebSocket call to a unary or
+server-streaming procedure fails with code `unimplemented` without reaching the
+handler. Connect for Rust doesn't have a WebSocket client: Rust clients use
+HTTP for all RPCs.
+
+The handshake is an HTTP/1.1 upgrade, so the host must support upgrades on
+HTTP/1.1 connections. The built-in `Server`, `server::serve_connection`, and
+`axum::serve` all do. In your own accept loop, serve connections with
+hyper-util's `serve_connection_with_upgrades`, or the handshake fails with
+`500`. An h2c-only listener can't accept a handshake. WebSockets over HTTP/2
+([RFC 8441](https://www.rfc-editor.org/rfc/rfc8441)) aren't supported: the
+built-in `Server` stops advertising them for a service with WebSocket enabled,
+and with `axum::serve` or your own accept loop, use
+`ConnectionConfig::with_http2_extended_connect(false)`.
+
+RPCs over WebSocket run through the same interceptors, `Limits`, and
+`DeadlinePolicy` as RPCs over HTTP. A handler can tell them apart with the
+`WebSocketRpc` request extension:
+
+```rust
+use connectrpc::websocket::WebSocketRpc;
+
+let via_websocket = ctx.extensions().get::<WebSocketRpc>().is_some();
+```
+
+### Request headers
+
+Browsers can't set headers on a WebSocket handshake, so clients send the
+request headers of an RPC in the first message on the WebSocket. The server
+accepts only the names you list with `with_allowed_headers`, much like the
+allowed headers of a CORS configuration. The list is empty by default. If a
+client sends a header that isn't on the list, the RPC fails with code
+`internal`, and the error message names the header.
+
+- Each entry is one exact name, compared ignoring case. There are no patterns.
+- Reserved names, such as `Cookie`, `Host`, `Origin`, `Content-Type`, and any
+  name starting with `Connect-`, `Proxy-`, or `Sec-`, are never accepted. If
+  you list one, `with_allowed_headers` logs a warning and ignores it, and a
+  client that sends it fails with `internal`.
+- A listed header replaces the handshake header of the same name.
+- The list doesn't apply to the headers of the handshake itself.
+
+Any client can set a header on the list, so don't list a header that your
+infrastructure sets to convey identity, such as the user header of an
+authenticating proxy.
+
+Tower middleware only sees the handshake, which carries the browser's cookies
+but not the RPC's request headers. Authenticate WebSocket RPCs in
+[`intercept_head`](/docs/rust/interceptors/#authentication), which sees them.
+
+### Cross-origin handshakes
+
+CORS doesn't apply to WebSockets, and browsers attach the user's cookies to
+the handshake without a preflight. By default, the server accepts a handshake
+only if the host and port in its `Origin` header match the `Host` header, and
+rejects other handshakes with HTTP status 403. Handshakes without an `Origin`
+header, which don't come from browsers, are always accepted.
+
+If your web application is served from a different origin, or a proxy in front
+of the server rewrites `Host`, list the public origins. They're allowed in
+addition to the same host:
+
+```rust
+let config = WebSocketConfig::new()
+    .with_allowed_headers(["authorization", "x-acme-tenant"])
+    .with_allowed_origins(["https://app.example.com"]);
+```
+
+Each entry is compared with the whole `Origin` header, ignoring case. Every
+origin you allow can open streams with the user's cookies. To replace the rule
+entirely, use `with_origin_check`. It only runs for handshakes with an `Origin`
+header.
+
+### Routing WebSockets separately
+
+Some load balancers need WebSocket traffic on its own URL space. With
+`with_path_prefix("ws")`, the server accepts WebSockets only under
+`/ws/{service}/{method}`, and plain HTTP only at the usual paths. A plain HTTP
+request under the prefix gets `404`, and a handshake at the usual path gets
+`400`. The prefix is matched against the path the service sees, so account for
+any prefix that a router or proxy strips. WebSocket clients put the prefix in
+their base URL, such as `https://example.com/ws`.
+
+### WebSocket timeouts and limits
+
+- Clients send their deadline in the `connect-timeout-ms` query parameter of
+  the handshake URL. The server caps it at `with_max_timeout`, one hour by
+  default, so even streams without a deadline end after an hour.
+- After the upgrade, the server waits up to 30 seconds for the first message
+  (`with_opening_timeout`).
+- The server pings every 30 seconds (`with_keep_alive`), and closes a
+  connection that has been silent for `with_keep_alive_timeout`, five minutes
+  by default.
+- `Limits::max_message_size` applies to the messages of WebSocket RPCs as well.
+- When the built-in `Server` shuts down, it ends open WebSocket RPCs with
+  `unavailable` and waits for them to close.
+- Compression isn't supported over WebSockets.
+
 [axum]: https://docs.rs/axum
 [body-limit]: https://docs.rs/tower-http/latest/tower_http/limit/
 [cors-layer]: https://docs.rs/tower-http/latest/tower_http/cors/

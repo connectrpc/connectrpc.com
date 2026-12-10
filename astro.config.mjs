@@ -218,6 +218,7 @@ export default defineConfig({
             { label: "Getting started", slug: "docs/web/getting-started" },
             { label: "Generating code", slug: "docs/web/generating-code" },
             { label: "Using clients", slug: "docs/web/using-clients" },
+            { label: "Streaming", slug: "docs/web/streaming" },
             { label: "Errors", slug: "docs/web/errors" },
             {
               label: "Headers & trailers",

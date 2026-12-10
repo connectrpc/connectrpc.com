@@ -246,10 +246,20 @@ JSON: instead, they use protocol-specific Content-Types like
 `application/connect+proto`, `application/grpc+json`, or
 `application/grpc-web+proto`.
 
+The Connect protocol has a second representation for client streaming and
+bidirectional streaming, because web browsers can't stream a request body with
+the fetch API: each RPC runs over its own WebSocket connection, with one
+WebSocket message per request or response message. `connect-go` supports it
+if you pass `connecthttp.WithWebSocket()` to `connecthttp.Mount`. See
+[Deployment](/docs/go/deployment/#websockets) for the details.
+
 ## Headers and trailers
 
 [As in unary RPC](/docs/go/headers-and-trailers/), headers are plain HTTP headers,
-with the same ASCII-only restrictions and binary header support.
+with the same ASCII-only restrictions and binary header support. Over a
+WebSocket, headers travel in the first message instead, and the server only
+accepts the request headers on its
+[allow list](/docs/go/deployment/#request-headers).
 
 Each protocol sends response trailers differently: they may be sent as HTTP
 trailers, a block of HTTP-formatted data at the end of the response body, or a

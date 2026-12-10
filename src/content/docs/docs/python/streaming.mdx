@@ -74,6 +74,11 @@ The body of streaming requests and responses envelopes your schema-defined messa
 protocol-specific binary framing data. Because of the interspersed framing data, the payloads are no longer valid
 Protobuf or JSON: instead, they use protocol-specific Content-Types like `application/connect+proto`.
 
+The Connect protocol has a second representation for client streaming and bidirectional streaming, because web browsers
+can't stream a request body with the fetch API: each RPC runs over its own WebSocket connection, with one WebSocket
+message per request or response message. Headers travel in the first message instead of HTTP headers. ASGI applications
+support it if you pass `websocket=True`. See [Deployment](/docs/python/deployment/#websockets) for the details.
+
 ## An example
 
 Let's start by amending the `GreetService` we defined in [Getting Started](/docs/python/getting-started/) to make the Greet method use
