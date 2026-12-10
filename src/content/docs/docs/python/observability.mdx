@@ -13,11 +13,12 @@ particular, the [opentelemetry-instrumentation-asgi](https://pypi.org/project/op
 [opentelemetry-instrumentation-wsgi](https://pypi.org/project/opentelemetry-instrumentation-wsgi/) OpenTelemetry packages both integrate seamlessly with Connect servers.
 The Connect client includes HTTP observability out of the box.
 
-For more detailed, RPC-focused telemetry, use the [connectrpc-otel] package. [connectrpc-otel] works with your [OpenTelemetry] metrics and tracing setup to capture information such as:
+For more detailed, RPC-focused telemetry, use the [connectrpc-otel] package. [connectrpc-otel] works with your [OpenTelemetry] metrics and tracing setup to record the [OpenTelemetry Connect RPC conventions](https://opentelemetry.io/docs/specs/semconv/rpc/connect-rpc/):
 
-- `rpc.system.name`: Was this call handled by a Connect server or client?
-- `rpc.method`: What service and method was called?
-- `error.type`/`rpc.response.status_code`: What specific Connect error was returned?
+- `rpc.system.name`: `connectrpc`, for the Connect, gRPC, and gRPC-Web protocols alike.
+- `rpc.method`: the full procedure name, such as `connectrpc.greet.v1.GreetService/Greet`.
+- `rpc.status_code`: the status code, such as `OK` or `DEADLINE_EXCEEDED`. Failed calls also record the code as `error.type`.
+- `rpc.server.call.duration` and `rpc.client.call.duration`: how long each call took.
 
 OpenTelemetry can be quite complex, so this guide assumes that readers are familiar with:
 
