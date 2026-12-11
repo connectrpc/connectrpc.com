@@ -343,6 +343,9 @@ handlers don't see the ASGI scope or WSGI environ.
                 current_user.reset(token)
     ```
 
+    Resetting `current_user` needs `connectrpc` v0.14.0 or later, which keeps the middleware's
+    context while the WSGI server iterates a streaming response.
+
   </TabItem>
 </Tabs>
 
