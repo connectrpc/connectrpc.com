@@ -13,7 +13,7 @@ particular, the [opentelemetry-instrumentation-asgi](https://pypi.org/project/op
 [opentelemetry-instrumentation-wsgi](https://pypi.org/project/opentelemetry-instrumentation-wsgi/) OpenTelemetry packages both integrate seamlessly with Connect servers.
 The Connect client includes HTTP observability out of the box.
 
-For more detailed, RPC-focused telemetry, use the [connectrpc-otel] package. [connectrpc-otel] works with your [OpenTelemetry] metrics and tracing setup to record the [OpenTelemetry Connect RPC conventions](https://opentelemetry.io/docs/specs/semconv/rpc/connect-rpc/):
+For more detailed, RPC-focused telemetry, use the [connectrpc-otel] package. [connectrpc-otel] works with your [OpenTelemetry] metrics and tracing setup to record the [OpenTelemetry Connect RPC conventions](https://opentelemetry.io/docs/specs/semconv/rpc/connect-rpc/) (connectrpc-otel v0.4.0 or later):
 
 - `rpc.system.name`: `connectrpc`, for the Connect, gRPC, and gRPC-Web protocols alike.
 - `rpc.method`: the full procedure name, such as `connectrpc.greet.v1.GreetService/Greet`.
