@@ -82,7 +82,7 @@ annotated as such with the `IdempotencyLevel` option:
 
 ```protobuf
 service ElizaService {
-  rpc Say(stream SayRequest) returns (SayResponse) {
+  rpc Say(SayRequest) returns (SayResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
