@@ -154,14 +154,13 @@ It's best to avoid wildcards in production. CORS
 libraries typically provide a mechanism for common use cases like allowing
 multiple origins.
 
-## Private network access
+## Local network access
 
-[Private network access](https://wicg.github.io/private-network-access/) is an
-addition to CORS that restricts the ability of websites to send requests to
-servers on private networks. Chrome has been the first to implement the feature.
-More information can be found in the [accompanying blog post](https://developer.chrome.com/blog/private-network-access-update/).
-
-If your application uses private network access, you will have to set the
-preflight response header `Access-Control-Allow-Private-Network` accordingly,
-and add `Vary: Access-Control-Request-Private-Network` in case you cache CORS
-information.
+Chrome restricts websites from sending requests to servers on the user's local
+network with [Local Network Access](https://developer.chrome.com/blog/local-network-access),
+which asks the user for permission before the first such request. It supersedes
+the earlier [Private Network Access](https://wicg.github.io/private-network-access/)
+proposal, whose rollout of `Access-Control-Allow-Private-Network` preflights is
+on hold. Local Network Access relies on the user's permission rather than a
+preflight response from the server, and the permission is only available to
+pages served from a secure context.
