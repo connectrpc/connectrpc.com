@@ -3,8 +3,6 @@ title: CORS
 description: "Configuring Cross-Origin Resource Sharing (CORS) for Connect and gRPC-Web services running in the browser."
 ---
 
-# Cross-Origin Resource Sharing with Connect and gRPC-Web
-
 [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS) is a mechanism
 that allows servers to restrict requests from JavaScript running in a web
 browser. For example, consider a malicious web page making requests to an API
@@ -22,12 +20,12 @@ This document serves as a reference in case you want to learn more about the
 requirements, or need to configure CORS in a network component.
 
 If your server is written with `connect-go`, the [`connectrpc.com/cors`](https://github.com/connectrpc/cors-go)
-package makes it trivial to support CORS correctly. You can find an example [here](/docs/go/deployment#cors).
+package makes it trivial to support CORS correctly; see the [Go deployment guide](/docs/go/deployment#cors) for an example.
 A similar feature is available for connect-es with the [`cors` export](/docs/node/server-plugins/#cors).
 
 ## Configurations by protocol
 
-### gRPC-web
+### gRPC-Web
 
 ```http
 Access-Control-Allow-Methods: POST
@@ -147,7 +145,7 @@ requirement is not met, the request will error in the browser.
 
 ## Avoid wildcards
 
-While many CORS headers allow a wildcard `*`, they only do for requests without
+While many CORS headers allow a wildcard `*`, it only works for requests without
 credentials, such as cookies, TLS client certificates, or authorization headers.
 
 It's best to avoid wildcards in production. CORS
