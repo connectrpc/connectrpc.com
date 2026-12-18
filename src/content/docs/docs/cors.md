@@ -51,11 +51,12 @@ headers omitted):
 OPTIONS /connectrpc.greet.v1.GreetService/Greet HTTP/1.1
 Origin: https://connectrpc.com
 Access-Control-Request-Method: POST
-Access-Control-Request-Headers: Connect-Protocol-Version,Content-Type
+Access-Control-Request-Headers: connect-protocol-version,content-type
 ```
 
-Note that the browser transmits the origin, as well as the HTTP methods and
-header names of the actual request.
+Note that the browser transmits the origin, as well as the HTTP method and
+header names of the actual request. Browsers send the header names lower-cased
+and sorted, so servers must match them case-insensitively.
 
 ## Preflight response
 
@@ -113,12 +114,14 @@ request (other headers omitted):
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/json
+Access-Control-Allow-Origin: https://connectrpc.com
 Access-Control-Expose-Headers: Grpc-Status,Grpc-Message,Grpc-Status-Details-Bin
 
 {"greeting": "Hello, Buf!"}
 ```
 
-All three exposed headers are necessary to support gRPC-Web. Content-Type does
+The actual response must allow the origin again; the preflight alone isn't
+enough. All three exposed headers are necessary to support gRPC-Web. Content-Type does
 not need to be exposed explicitly, because it is a [CORS-safelisted response header](https://developer.mozilla.org/en-US/docs/Glossary/CORS-safelisted_response_header).
 
 :::note
