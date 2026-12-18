@@ -44,14 +44,14 @@ Access-Control-Allow-Headers: Content-Type, Connect-Protocol-Version, Connect-Ti
 
 ## Preflight request
 
-Here's an example for a CORS preflight request with the Connect protocol:
+Here's an example for a CORS preflight request with the Connect protocol (other
+headers omitted):
 
 ```http
 OPTIONS /connectrpc.greet.v1.GreetService/Greet HTTP/1.1
 Origin: https://connectrpc.com
 Access-Control-Request-Method: POST
 Access-Control-Request-Headers: Connect-Protocol-Version,Content-Type
-[other headers elided...]
 ```
 
 Note that the browser transmits the origin, as well as the HTTP methods and
@@ -61,7 +61,7 @@ header names of the actual request.
 
 Here is an example for a CORS preflight response for the preflight above that
 allows all requests with the Connect and gRPC-Web protocols, and asks the browser
-to cache the information:
+to cache the information (other headers omitted):
 
 ```http
 HTTP/1.1 204 No Content
@@ -70,7 +70,6 @@ Access-Control-Allow-Methods: POST,GET
 Access-Control-Allow-Headers: Content-Type,Connect-Protocol-Version,Connect-Timeout-Ms,Grpc-Timeout,X-Grpc-Web,X-User-Agent
 Access-Control-Max-Age: 7200
 Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
-[other headers elided...]
 ```
 
 Let's take a look at the details:
@@ -109,13 +108,12 @@ avoid poisoning intermediate caches.
 ## Actual response
 
 Here is what an actual response will look like, after a successful preflight
-request:
+request (other headers omitted):
 
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/json
 Access-Control-Expose-Headers: Grpc-Status,Grpc-Message,Grpc-Status-Details-Bin
-[other headers elided...]
 
 {"greeting": "Hello, Buf!"}
 ```
