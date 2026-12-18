@@ -136,6 +136,7 @@ server →  text    M[]
 server →  text    B{"greeting": "Hello, Buf and Connect!"}
 server →  text    S{}
 server →  close   1000
+client →  close   1000
 ```
 
 The [WebSocket examples below](#websocket-examples) show full handshakes and
@@ -1293,6 +1294,7 @@ server →  text    M[]
 server →  text    B{"greeting": "Hello, Buf and Connect!"}
 server →  text    S{}
 server →  close   1000
+client →  close   1000
 ```
 
 A bidirectional-streaming RPC over `connectrpc.1+proto` with a 30-second
@@ -1326,6 +1328,7 @@ client →  text    C
 server →  binary  B<binary proto>
 server →  text    S{"metadata": {"acme-operation-cost": ["237"]}}
 server →  close   1000
+client →  close   1000
 ```
 
 ## Error Codes {#error-codes}
