@@ -940,8 +940,9 @@ yet sent one, send an `S` message with code `internal`, and close with `1002`. A
 client MUST fail the RPC with code `internal` and close with `3102`.
 
 One exception applies to the error code: a `B` payload that fails codec decoding
-is a protocol error, but is reported with code `invalid_argument` (matching
-Connect over HTTP) while still closing with `1002` (server) or `3102` (client).
+is a protocol error, but a server reports it with code `invalid_argument`
+(matching Connect over HTTP) while still closing with `1002`. A client reports
+it with code `internal` and closes with `3102`, like any other protocol error.
 Malformed or invalid `M` or `S` payloads (including JSON that does not conform
 to [`EndStreamResponse`](#error-end-stream)) are reported as `internal`.
 
@@ -1244,9 +1245,7 @@ NOT infer success from close code `1000`. It MUST report `unavailable`
 
 * `canceled`: client canceled the RPC;
 * `deadline_exceeded`: client deadline expired;
-* `invalid_argument`: client could not decode a `B` payload;
-* `internal`: client detected any other protocol error, or server closed with
-  `1007`;
+* `internal`: client detected a protocol error, or server closed with `1007`;
 * `resource_exhausted`: client rejected an oversized message, or server closed
   with `1009`;
 * `unimplemented`: client received a second `B` message on a client-streaming
