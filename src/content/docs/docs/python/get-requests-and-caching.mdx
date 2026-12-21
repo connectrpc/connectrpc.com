@@ -32,16 +32,16 @@ It is still necessary to opt-in to HTTP GET on your client, as well. Generated c
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    response = await client.say(SayRequest(sentence="Hello"), use_get=True)
-    ```
+```python
+response = await client.say(SayRequest(sentence="Hello"), use_get=True)
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    response = client.say(SayRequest(sentence="Hello"), use_get=True)
-    ```
+```python
+response = client.say(SayRequest(sentence="Hello"), use_get=True)
+```
 
   </TabItem>
 </Tabs>

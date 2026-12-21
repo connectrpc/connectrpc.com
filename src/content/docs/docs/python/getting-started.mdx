@@ -32,18 +32,18 @@ First, we'll set up the Python environment and dependencies.
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```bash
-    uv init
-    uv add connectrpc uvicorn
-    ```
+```bash
+uv init
+uv add connectrpc uvicorn
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```bash
-    uv init
-    uv add connectrpc gunicorn
-    ```
+```bash
+uv init
+uv add connectrpc gunicorn
+```
 
   </TabItem>
 </Tabs>
@@ -173,38 +173,44 @@ in one Python file. `touch server.py` and add:
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    from connectrpc.request import RequestContext
+```python
+from connectrpc.request import RequestContext
 
-    from greet.v1.greet_connect import GreetService, GreetServiceASGIApplication
-    from greet.v1.greet_pb import GreetRequest, GreetResponse
+from greet.v1.greet_connect import GreetService, GreetServiceASGIApplication
+from greet.v1.greet_pb import GreetRequest, GreetResponse
 
-    class Greeter(GreetService):
-        async def greet(self, request: GreetRequest, ctx: RequestContext[GreetRequest, GreetResponse]) -> GreetResponse:
-            print("Request headers: ", ctx.request_headers)
-            response = GreetResponse(greeting=f"Hello, {request.name}!")
-            ctx.response_headers["greet-version"] = "v1"
-            return response
 
-    app = GreetServiceASGIApplication(Greeter())
-    ```
+class Greeter(GreetService):
+    async def greet(
+        self, request: GreetRequest, ctx: RequestContext[GreetRequest, GreetResponse]
+    ) -> GreetResponse:
+        print("Request headers: ", ctx.request_headers)
+        response = GreetResponse(greeting=f"Hello, {request.name}!")
+        ctx.response_headers["greet-version"] = "v1"
+        return response
+
+
+app = GreetServiceASGIApplication(Greeter())
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    from greet.v1.greet_connect import GreetServiceSync, GreetServiceWSGIApplication
-    from greet.v1.greet_pb import GreetResponse
+```python
+from greet.v1.greet_connect import GreetServiceSync, GreetServiceWSGIApplication
+from greet.v1.greet_pb import GreetResponse
 
-    class Greeter(GreetServiceSync):
-        def greet(self, request, ctx):
-            print("Request headers: ", ctx.request_headers)
-            response = GreetResponse(greeting=f"Hello, {request.name}!")
-            ctx.response_headers["greet-version"] = "v1"
-            return response
 
-    app = GreetServiceWSGIApplication(Greeter())
-    ```
+class Greeter(GreetServiceSync):
+    def greet(self, request, ctx):
+        print("Request headers: ", ctx.request_headers)
+        response = GreetResponse(greeting=f"Hello, {request.name}!")
+        ctx.response_headers["greet-version"] = "v1"
+        return response
+
+
+app = GreetServiceWSGIApplication(Greeter())
+```
 
   </TabItem>
 </Tabs>
@@ -214,16 +220,16 @@ In a separate terminal window, you can now start your server:
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```bash
-    uv run uvicorn server:app
-    ```
+```bash
+uv run uvicorn server:app
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```bash
-    uv run gunicorn server:app
-    ```
+```bash
+uv run gunicorn server:app
+```
 
   </TabItem>
 </Tabs>
@@ -253,36 +259,40 @@ We can also make requests using Connect's generated client. `touch client.py` an
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    import asyncio
+```python
+import asyncio
 
-    from greet.v1.greet_connect import GreetServiceClient
-    from greet.v1.greet_pb import GreetRequest
+from greet.v1.greet_connect import GreetServiceClient
+from greet.v1.greet_pb import GreetRequest
 
-    async def main():
-        client = GreetServiceClient("http://localhost:8000")
-        res = await client.greet(GreetRequest(name="Jane"))
-        print(res.greeting)
 
-    if __name__ == "__main__":
-        asyncio.run(main())
-    ```
+async def main():
+    client = GreetServiceClient("http://localhost:8000")
+    res = await client.greet(GreetRequest(name="Jane"))
+    print(res.greeting)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    from greet.v1.greet_connect import GreetServiceClientSync
-    from greet.v1.greet_pb import GreetRequest
+```python
+from greet.v1.greet_connect import GreetServiceClientSync
+from greet.v1.greet_pb import GreetRequest
 
-    def main():
-        client = GreetServiceClientSync("http://localhost:8000")
-        res = client.greet(GreetRequest(name="Jane"))
-        print(res.greeting)
 
-    if __name__ == "__main__":
-        main()
-    ```
+def main():
+    client = GreetServiceClientSync("http://localhost:8000")
+    res = client.greet(GreetRequest(name="Jane"))
+    print(res.greeting)
+
+
+if __name__ == "__main__":
+    main()
+```
 
   </TabItem>
 </Tabs>

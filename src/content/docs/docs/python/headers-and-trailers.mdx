@@ -25,24 +25,24 @@ In services, headers are available on the `RequestContext`:
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    class GreetService:
-        async def greet(self, request, ctx):
-            print(ctx.request_headers.get("acme-tenant-id"))
-            ctx.response_headers["greet-version"] = "v1"
-            return GreetResponse()
-    ```
+```python
+class GreetService:
+    async def greet(self, request, ctx):
+        print(ctx.request_headers.get("acme-tenant-id"))
+        ctx.response_headers["greet-version"] = "v1"
+        return GreetResponse()
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    class GreetService:
-        def greet(self, request, ctx):
-            print(ctx.request_headers.get("acme-tenant-id"))
-            ctx.response_headers["greet-version"] = "v1"
-            return GreetResponse()
-    ```
+```python
+class GreetService:
+    def greet(self, request, ctx):
+        print(ctx.request_headers.get("acme-tenant-id"))
+        ctx.response_headers["greet-version"] = "v1"
+        return GreetResponse()
+```
 
   </TabItem>
 </Tabs>
@@ -54,26 +54,26 @@ messages, headers are accessible through a separate context manager, `client.Res
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    from connectrpc.client import ResponseMetadata
+```python
+from connectrpc.client import ResponseMetadata
 
-    client = GreetServiceClient("https://api.acme.com")
-    with ResponseMetadata() as meta:
-        res = await client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
-    print(meta.headers.get("greet-version"))
-    ```
+client = GreetServiceClient("https://api.acme.com")
+with ResponseMetadata() as meta:
+    res = await client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
+print(meta.headers.get("greet-version"))
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    from connectrpc.client import ResponseMetadata
+```python
+from connectrpc.client import ResponseMetadata
 
-    client = GreetServiceClientSync("https://api.acme.com")
-    with ResponseMetadata() as meta:
-        res = client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
-    print(meta.headers.get("greet-version"))
-    ```
+client = GreetServiceClientSync("https://api.acme.com")
+with ResponseMetadata() as meta:
+    res = client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
+print(meta.headers.get("greet-version"))
+```
 
   </TabItem>
 </Tabs>
@@ -94,32 +94,34 @@ If you find yourself needing trailers, handlers and clients can access them much
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    class GreetService:
-        async def greet(self, request, ctx):
-            ctx.response_trailers["greet-version"] = "v1"
-            return GreetResponse()
+```python
+class GreetService:
+    async def greet(self, request, ctx):
+        ctx.response_trailers["greet-version"] = "v1"
+        return GreetResponse()
 
-    client = GreetServiceClient("https://api.acme.com")
-    with ResponseMetadata() as meta:
-        res = await client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
-    print(meta.trailers.get("greet-version"))
-    ```
+
+client = GreetServiceClient("https://api.acme.com")
+with ResponseMetadata() as meta:
+    res = await client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
+print(meta.trailers.get("greet-version"))
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    class GreetService:
-        def greet(self, request, ctx):
-            ctx.response_trailers["greet-version"] = "v1"
-            return GreetResponse()
+```python
+class GreetService:
+    def greet(self, request, ctx):
+        ctx.response_trailers["greet-version"] = "v1"
+        return GreetResponse()
 
-    client = GreetServiceClientSync("https://api.acme.com")
-    with ResponseMetadata() as meta:
-        res = client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
-    print(meta.trailers.get("greet-version"))
-    ```
+
+client = GreetServiceClientSync("https://api.acme.com")
+with ResponseMetadata() as meta:
+    res = client.greet(GreetRequest(), headers={"acme-tenant-id": "1234"})
+print(meta.trailers.get("greet-version"))
+```
 
   </TabItem>
 </Tabs>

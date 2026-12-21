@@ -36,36 +36,44 @@ streaming. Configure it for HTTP/2 like this:
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    from connectrpc.protocol import ProtocolType
-    from pyqwest import Client, HTTPTransport, HTTPVersion
+```python
+from connectrpc.protocol import ProtocolType
+from pyqwest import Client, HTTPTransport, HTTPVersion
 
-    from greet.v1.greet_connect import GreetServiceClient
-    from greet.v1.greet_pb import GreetRequest
+from greet.v1.greet_connect import GreetServiceClient
+from greet.v1.greet_pb import GreetRequest
 
-    async with (
-        HTTPTransport(http_version=HTTPVersion.HTTP2) as transport,
-        GreetServiceClient("http://localhost:8000", protocol=ProtocolType.GRPC, http_client=Client(transport)) as client,
-    ):
-        res = await client.greet(GreetRequest(name="Jane"))
-    ```
+async with (
+    HTTPTransport(http_version=HTTPVersion.HTTP2) as transport,
+    GreetServiceClient(
+        "http://localhost:8000",
+        protocol=ProtocolType.GRPC,
+        http_client=Client(transport),
+    ) as client,
+):
+    res = await client.greet(GreetRequest(name="Jane"))
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    from connectrpc.protocol import ProtocolType
-    from pyqwest import HTTPVersion, SyncClient, SyncHTTPTransport
+```python
+from connectrpc.protocol import ProtocolType
+from pyqwest import HTTPVersion, SyncClient, SyncHTTPTransport
 
-    from greet.v1.greet_connect import GreetServiceClientSync
-    from greet.v1.greet_pb import GreetRequest
+from greet.v1.greet_connect import GreetServiceClientSync
+from greet.v1.greet_pb import GreetRequest
 
-    with (
-        SyncHTTPTransport(http_version=HTTPVersion.HTTP2) as transport,
-        GreetServiceClientSync("http://localhost:8000", protocol=ProtocolType.GRPC, http_client=SyncClient(transport)) as client,
-    ):
-        res = client.greet(GreetRequest(name="Jane"))
-    ```
+with (
+    SyncHTTPTransport(http_version=HTTPVersion.HTTP2) as transport,
+    GreetServiceClientSync(
+        "http://localhost:8000",
+        protocol=ProtocolType.GRPC,
+        http_client=SyncClient(transport),
+    ) as client,
+):
+    res = client.greet(GreetRequest(name="Jane"))
+```
 
   </TabItem>
 </Tabs>

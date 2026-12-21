@@ -53,22 +53,22 @@ to the application constructor:
 <Tabs syncKey="python-type">
   <TabItem label="Async">
 
-    ```python
-    app = GreetServiceASGIApplication(
-        Greeter(),
-        read_max_bytes=1024 * 1024 * 16,  # 16MB per message
-    )
-    ```
+```python
+app = GreetServiceASGIApplication(
+    Greeter(),
+    read_max_bytes=1024 * 1024 * 16,  # 16MB per message
+)
+```
 
   </TabItem>
   <TabItem label="Sync">
 
-    ```python
-    app = GreetServiceWSGIApplication(
-        Greeter(),
-        read_max_bytes=1024 * 1024 * 16,  # 16MB per message
-    )
-    ```
+```python
+app = GreetServiceWSGIApplication(
+    Greeter(),
+    read_max_bytes=1024 * 1024 * 16,  # 16MB per message
+)
+```
 
   </TabItem>
 </Tabs>
