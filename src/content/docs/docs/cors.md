@@ -3,8 +3,6 @@ title: CORS
 description: "Configuring Cross-Origin Resource Sharing (CORS) for Connect and gRPC-Web services running in the browser."
 ---
 
-# Cross-Origin Resource Sharing with Connect and gRPC-Web
-
 [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS) is a mechanism
 that allows servers to restrict requests from JavaScript running in a web
 browser. For example, consider a malicious web page making requests to an API
@@ -22,12 +20,12 @@ This document serves as a reference in case you want to learn more about the
 requirements, or need to configure CORS in a network component.
 
 If your server is written with `connect-go`, the [`connectrpc.com/cors`](https://github.com/connectrpc/cors-go)
-package makes it trivial to support CORS correctly. You can find an example [here](/docs/go/deployment#cors).
+package makes it trivial to support CORS correctly; see the [Go deployment guide](/docs/go/deployment#cors) for an example.
 A similar feature is available for connect-es with the [`cors` export](/docs/node/server-plugins/#cors).
 
 ## Configurations by protocol
 
-### gRPC-web
+### gRPC-Web
 
 ```http
 Access-Control-Allow-Methods: POST
@@ -44,24 +42,25 @@ Access-Control-Allow-Headers: Content-Type, Connect-Protocol-Version, Connect-Ti
 
 ## Preflight request
 
-Here's an example for a CORS preflight request with the Connect protocol:
+Here's an example for a CORS preflight request with the Connect protocol (other
+headers omitted):
 
 ```http
 OPTIONS /connectrpc.greet.v1.GreetService/Greet HTTP/1.1
 Origin: https://connectrpc.com
 Access-Control-Request-Method: POST
-Access-Control-Request-Headers: Connect-Protocol-Version,Content-Type
-[other headers elided...]
+Access-Control-Request-Headers: connect-protocol-version,content-type
 ```
 
-Note that the browser transmits the origin, as well as the HTTP methods and
-header names of the actual request.
+Note that the browser transmits the origin, as well as the HTTP method and
+header names of the actual request. Browsers send the header names lower-cased
+and sorted, so servers must match them case-insensitively.
 
 ## Preflight response
 
 Here is an example for a CORS preflight response for the preflight above that
 allows all requests with the Connect and gRPC-Web protocols, and asks the browser
-to cache the information:
+to cache the information (other headers omitted):
 
 ```http
 HTTP/1.1 204 No Content
@@ -70,7 +69,6 @@ Access-Control-Allow-Methods: POST,GET
 Access-Control-Allow-Headers: Content-Type,Connect-Protocol-Version,Connect-Timeout-Ms,Grpc-Timeout,X-Grpc-Web,X-User-Agent
 Access-Control-Max-Age: 7200
 Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
-[other headers elided...]
 ```
 
 Let's take a look at the details:
@@ -109,18 +107,19 @@ avoid poisoning intermediate caches.
 ## Actual response
 
 Here is what an actual response will look like, after a successful preflight
-request:
+request (other headers omitted):
 
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/json
+Access-Control-Allow-Origin: https://connectrpc.com
 Access-Control-Expose-Headers: Grpc-Status,Grpc-Message,Grpc-Status-Details-Bin
-[other headers elided...]
 
 {"greeting": "Hello, Buf!"}
 ```
 
-All three exposed headers are necessary to support gRPC-Web. Content-Type does
+The actual response must allow the origin again; the preflight alone isn't
+enough. All three exposed headers are necessary to support gRPC-Web. Content-Type does
 not need to be exposed explicitly, because it is a [CORS-safelisted response header](https://developer.mozilla.org/en-US/docs/Glossary/CORS-safelisted_response_header).
 
 :::note
@@ -146,21 +145,20 @@ requirement is not met, the request will error in the browser.
 
 ## Avoid wildcards
 
-While many CORS headers allow a wildcard `*`, they only do for requests without
+While many CORS headers allow a wildcard `*`, it only works for requests without
 credentials, such as cookies, TLS client certificates, or authorization headers.
 
 It's best to avoid wildcards in production. CORS
 libraries typically provide a mechanism for common use cases like allowing
 multiple origins.
 
-## Private network access
+## Local network access
 
-[Private network access](https://wicg.github.io/private-network-access/) is an
-addition to CORS that restricts the ability of websites to send requests to
-servers on private networks. Chrome has been the first to implement the feature.
-More information can be found in the [accompanying blog post](https://developer.chrome.com/blog/private-network-access-update/).
-
-If your application uses private network access, you will have to set the
-preflight response header `Access-Control-Allow-Private-Network` accordingly,
-and add `Vary: Access-Control-Request-Private-Network` in case you cache CORS
-information.
+Chrome restricts websites from sending requests to servers on the user's local
+network with [Local Network Access](https://developer.chrome.com/blog/local-network-access),
+which asks the user for permission before the first such request. It supersedes
+the earlier [Private Network Access](https://wicg.github.io/private-network-access/)
+proposal, whose rollout of `Access-Control-Allow-Private-Network` preflights is
+on hold. Local Network Access relies on the user's permission rather than a
+preflight response from the server, and the permission is only available to
+pages served from a secure context.
